@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { environment } from '../../environments/environment';
-import { ClinicalAttentionInput, ClinicalEvolution, ClinicalRecordHistory, ClinicDirectory, ClinicPatientsResponse } from './clinical.models';
+import { ClinicalAttentionInput, ClinicalEvolution, ClinicalRecordHistory, ClinicDirectory, ClinicPatientsResponse, PatientDetailInfo } from './clinical.models';
 @Injectable({ providedIn: 'root' })
 export class ClinicalService {
   private readonly http = inject(HttpClient);
@@ -24,6 +24,12 @@ export class ClinicalService {
   patients(clinicId: string): Observable<ClinicPatientsResponse> {
     return this.http.get<ClinicPatientsResponse>(
       `${this.api}/clinics/${encodeURIComponent(clinicId)}/patients`, this.options(),
+    );
+  }
+
+  patientDetail(clinicId: string, petId: string): Observable<PatientDetailInfo> {
+    return this.http.get<PatientDetailInfo>(
+      `${this.api}/clinics/${encodeURIComponent(clinicId)}/patients/${encodeURIComponent(petId)}`, this.options(),
     );
   }
 

@@ -1,12 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
 import { ClinicalService } from './clinical.service';
-import { ClinicalEvolution, ClinicalRecordAttention, ClinicalRecordHistory, EvolutionEntry } from './clinical.models';
+import { PatientContextService } from '../shared/care/patient-context.service';
+import { ClinicalEvolution, ClinicalRecordAttention, ClinicalRecordHistory, EvolutionEntry, PatientDetailInfo } from './clinical.models';
 import { AppointmentService } from '../appointment-management/appointment.service';
 import { AgendaAppointment } from '../appointment-management/appointment.models';
 import { addDays, formatLong, formatShort, fromApiDate, toApiDate } from '../shared/date-es';
 import { speciesEmoji, speciesLabel } from '../shared/species';
+import { catchError, forkJoin, of } from 'rxjs';
 
 interface IndicatorGroup { label: string; unit: string; entries: EvolutionEntry[]; }
 type Tab = 'summary' | 'evolution' | 'history';
@@ -14,7 +17,7 @@ type Tab = 'summary' | 'evolution' | 'history';
 @Component({
   selector: 'app-clinical-patient-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, MatIconModule],
   templateUrl: './patient-detail.component.html',
   styleUrl: './clinical.css',
 })
@@ -22,6 +25,7 @@ export class PatientDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ClinicalService);
   private readonly appointments = inject(AppointmentService);
+  private readonly context = inject(PatientContextService);
   readonly speciesEmoji = speciesEmoji;
   readonly speciesLabel = speciesLabel;
   readonly formatShort = formatShort;
@@ -43,7 +47,9 @@ export class PatientDetailComponent implements OnInit {
   historyError = '';
 
   nextAppointment?: AgendaAppointment;
+  sameDay: AgendaAppointment[] = [];
   nextAppointmentState: 'idle' | 'loading' | 'done' | 'error' = 'idle';
+  info?: PatientDetailInfo;
 
   get isValidPatientId(): boolean {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(this.petId);
@@ -57,8 +63,15 @@ export class PatientDetailComponent implements OnInit {
     this.name = this.route.snapshot.queryParamMap.get('name') || 'Paciente';
     this.species = this.route.snapshot.queryParamMap.get('species') || '';
     this.lastAttentionDate = this.route.snapshot.queryParamMap.get('lastAttentionDate') || '';
+    if (this.isValidPatientId) {
+      this.context.remember([{ petId: this.petId, name: this.name, species: this.species || undefined, lastAttentionDate: this.lastAttentionDate || undefined }]);
+    }
+    if (this.clinicId) this.context.setClinic(this.clinicId);
+    const initialTab = this.route.snapshot.queryParamMap.get('tab');
+    if (initialTab === 'history' || initialTab === 'evolution') this.selectTab(initialTab);
     if (this.isValidPatientId && this.clinicId) {
       this.loadHistory();
+      this.loadInfo();
       this.loadNextAppointment();
     }
   }
@@ -76,20 +89,96 @@ export class PatientDetailComponent implements OnInit {
     }
   }
 
+  loadInfo(): void {
+    this.api.patientDetail(this.clinicId, this.petId).subscribe({ next: (d) => (this.info = d), error: () => undefined });
+  }
+
+  get ageText(): string {
+    const b = this.info?.birthDate;
+    if (!b) return 'No informada';
+    const birth = new Date(b);
+    if (Number.isNaN(birth.getTime())) return 'No informada';
+    const now = new Date();
+    let months = (now.getFullYear() - birth.getFullYear()) * 12 + now.getMonth() - birth.getMonth();
+    if (now.getDate() < birth.getDate()) months--;
+    if (months < 0) return 'No informada';
+    const y = Math.floor(months / 12), m = months % 12;
+    if (y === 0) return `${m} ${m === 1 ? 'mes' : 'meses'}`;
+    return m ? `${y} ${y === 1 ? 'año' : 'años'} y ${m} ${m === 1 ? 'mes' : 'meses'}` : `${y} ${y === 1 ? 'año' : 'años'}`;
+  }
+
+  get sexText(): string {
+    const s = (this.info?.sex ?? '').toLowerCase();
+    return s === 'male' || s === 'macho' ? 'Macho' : s === 'female' || s === 'hembra' ? 'Hembra' : this.info?.sex || 'No informado';
+  }
+
+  get lastWeight(): string {
+    for (const a of this.history?.attentions ?? []) {
+      const w = a.indicators.find((i) => /peso|weight/i.test(i.name));
+      if (w) return `${w.value} ${w.unit}`;
+    }
+    return 'Sin registro';
+  }
+
+  daysUntil(a: AgendaAppointment): string {
+    const t = new Date();
+    const today = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+    const diff = Math.round((fromApiDate(a.date).getTime() - today) / 86_400_000);
+    return diff <= 0 ? 'Hoy' : diff === 1 ? 'Mañana' : `En ${diff} días`;
+  }
+
+  lastEntry(group: IndicatorGroup): EvolutionEntry { return group.entries[group.entries.length - 1]; }
+
+  dots(group: IndicatorGroup): { x: number; y: number; value: number; date: string }[] {
+    const values = group.entries.map((e) => Number(e.value));
+    if (!values.length) return [];
+    const min = Math.min(...values), max = Math.max(...values);
+    const range = max - min || 1;
+    return group.entries.map((e, i) => ({
+      x: 30 + (values.length === 1 ? 126 : (i * 252) / (values.length - 1)),
+      y: 100 - ((values[i] - min) / range) * 60,
+      value: values[i],
+      date: formatShort(e.attentionDate),
+    }));
+  }
+
+  dotPoints(group: IndicatorGroup): string { return this.dots(group).map((d) => `${d.x},${d.y}`).join(' '); }
+
   nextAppointmentDate(a: AgendaAppointment): string { return formatLong(fromApiDate(a.date)); }
 
-  loadNextAppointment(): void {
+loadNextAppointment(): void {
     this.nextAppointmentState = 'loading';
     const today = new Date();
-    this.appointments.agenda(this.clinicId, toApiDate(today), toApiDate(addDays(today, 60))).subscribe({
-      next: (agenda) => {
-        const now = `${toApiDate(today)} ${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}`;
-        this.nextAppointment = (agenda.appointments ?? [])
-          .filter((a) => a.petId === this.petId && a.status.toLowerCase() === 'pending' && `${a.date} ${a.startTime.slice(0, 5)}` >= now)
-          .sort((x, y) => `${x.date} ${x.startTime}`.localeCompare(`${y.date} ${y.startTime}`))[0];
-        this.nextAppointmentState = 'done';
-      },
-      error: () => (this.nextAppointmentState = 'error'),
+    const weeks = Array.from({ length: 9 }, (_, i) => i);
+    forkJoin(
+      weeks.map((i) =>
+        this.appointments
+          .agenda(this.clinicId, toApiDate(addDays(today, i * 7)), toApiDate(addDays(today, i * 7 + 6)))
+          .pipe(catchError(() => of(null))),
+      ),
+    ).subscribe((results) => {
+      if (results.every((r) => r === null)) {
+        this.nextAppointmentState = 'error';
+        return;
+      }
+      const now = `${toApiDate(today)} ${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}`;
+      const mine = results
+        .flatMap((r) => r?.appointments ?? [])
+        .filter((a) => a.petId === this.petId && a.status.toLowerCase() === 'pending' && `${a.date} ${a.startTime.slice(0, 5)}` >= now)
+        .sort((x, y) => `${x.date} ${x.startTime}`.localeCompare(`${y.date} ${y.startTime}`));
+      const firstDate = mine[0]?.date;
+      const merged: AgendaAppointment[] = [];
+      for (const a of mine.filter((x) => x.date === firstDate)) {
+        const last = merged[merged.length - 1];
+        if (last && last.reason === a.reason && last.veterinarianId === a.veterinarianId && last.endTime.slice(0, 5) === a.startTime.slice(0, 5)) {
+          merged[merged.length - 1] = { ...last, endTime: a.endTime };
+        } else {
+          merged.push({ ...a });
+        }
+      }
+      this.nextAppointment = merged[0];
+      this.sameDay = merged.slice(1);
+      this.nextAppointmentState = 'done';
     });
   }
 

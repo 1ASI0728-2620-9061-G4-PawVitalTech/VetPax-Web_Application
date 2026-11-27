@@ -1,125 +1,275 @@
-<section class="clinical-page">
-  <div *ngIf="!isValidPatientId" class="panel detail-body">
+<section class="pd">
+  <div *ngIf="!isValidPatientId" class="pd-card">
     <h2>Paciente no válido</h2>
-    <p class="feedback info">El identificador del paciente no es válido. Selecciona un paciente desde el listado de una clínica autorizada.</p>
-    <a routerLink="/patients" class="button">Volver a pacientes</a>
+    <p class="feedback info">El identificador del paciente no es válido. Selecciona un paciente desde el listado de una
+      clínica autorizada.</p>
+    <a routerLink="/patients" class="pd-btn teal">Volver a pacientes</a>
   </div>
 
   <ng-container *ngIf="isValidPatientId">
-    <a class="back-link" routerLink="/patients">← Volver a pacientes</a>
-    <div class="panel patient-head">
-      <div class="avatar" aria-hidden="true">{{ speciesEmoji(species) }}</div>
-      <div class="head-text">
-        <p class="eyebrow">Expediente clínico</p>
+    <a class="pd-back" routerLink="/patients">← Volver a Pacientes</a>
+
+    <header class="pd-card pd-head">
+      <div class="pd-avatar" aria-hidden="true">{{ speciesEmoji(species) }}</div>
+      <div class="pd-head-text">
         <h1>{{ name }}</h1>
-        <p class="head-tags">
-          <span class="tag">{{ species ? speciesLabel(species) : 'Especie no informada' }}</span>
-          <span class="tag soft">Última atención: {{ lastAttentionDate ? formatShort(lastAttentionDate) : 'Sin registro' }}</span>
-        </p>
-      </div>
-      <div class="head-actions" *ngIf="clinicId">
-        <a class="button secondary" routerLink="/agenda">Agendar cita</a>
-        <a class="button" [routerLink]="['/patients', petId, 'attention']" [queryParams]="{ clinicId: clinicId, name: name }">+ Registrar atención</a>
-      </div>
-    </div>
-
-    <div class="tabs" aria-label="Secciones del paciente">
-      <button type="button" (click)="selectTab('summary')" [class.active]="tab === 'summary'" [attr.aria-pressed]="tab === 'summary'">Resumen</button>
-      <button type="button" (click)="selectTab('history')" [class.active]="tab === 'history'" [attr.aria-pressed]="tab === 'history'">Historial clínico</button>
-      <button type="button" (click)="selectTab('evolution')" [class.active]="tab === 'evolution'" [attr.aria-pressed]="tab === 'evolution'">Evolución</button>
-      <a class="tab-link" [routerLink]="['/nutrition', 'patients', petId]">Plan alimentario ↗</a>
-    </div>
-
-    <div class="summary-grid" *ngIf="tab === 'summary'">
-      <div>
-        <div class="panel detail-body">
-          <h2>Información del paciente</h2>
-          <dl class="details">
-            <div><dt>Nombre</dt><dd>{{ name }}</dd></div>
-            <div><dt>Especie</dt><dd>{{ species ? speciesLabel(species) : 'No informada' }}</dd></div>
-            <div><dt>Última atención</dt><dd>{{ lastAttentionDate ? formatShort(lastAttentionDate) : 'Sin registro' }}</dd></div>
-            <div><dt>ID de mascota</dt><dd class="identifier">{{ petId }}</dd></div>
-          </dl>
+        <p>{{ info ? sexText + ' • ' + ageText + (info.breed ? ' • ' + info.breed : '') : (species ?
+          speciesLabel(species) : 'Especie no informada') }}</p>
+        <div class="pd-chips">
+          <span class="chip blue">{{ species ? speciesLabel(species) : 'Especie no informada' }}</span>
+          <span class="chip gray"><mat-icon aria-hidden="true">event</mat-icon>{{ lastAttentionDate ?
+            formatShort(lastAttentionDate) : 'Sin atenciones' }}</span>
         </div>
-        <div class="panel detail-body">
-          <h2>Información clínica</h2>
-          <p *ngIf="loadingHistory" role="status">Cargando historial...</p>
-          <p class="feedback" role="alert" *ngIf="historyError">{{ historyError }}</p>
-          <ng-container *ngIf="!loadingHistory && !historyError">
-            <p class="empty" *ngIf="!latestAttention">Todavía no hay atenciones registradas para este paciente.</p>
-            <ng-container *ngIf="latestAttention as a">
-              <p class="muted">Última atención: {{ formatShort(a.attentionDate) }}</p>
-              <div class="clinical-box"><span>Diagnóstico</span><strong>{{ a.diagnosis }}</strong></div>
-              <dl class="details">
-                <div><dt>Motivo</dt><dd>{{ a.reason }}</dd></div>
-                <div><dt>Tratamiento</dt><dd>{{ a.treatmentSummary }}</dd></div>
-                <div *ngIf="a.observations"><dt>Observaciones</dt><dd>{{ a.observations }}</dd></div>
-              </dl>
+      </div>
+      <div class="pd-actions" *ngIf="clinicId">
+        <a class="pd-btn soft" [routerLink]="['/patients', petId, 'schedule']"
+          [queryParams]="{ clinicId: clinicId, name: name, species: species }"><mat-icon
+            aria-hidden="true">event_available</mat-icon>Agendar Cita</a>
+        <a class="pd-btn teal" [routerLink]="['/patients', petId, 'attention']"
+          [queryParams]="{ clinicId: clinicId, name: name, species: species }"><mat-icon
+            aria-hidden="true">add_circle_outline</mat-icon>Registrar atención</a>
+      </div>
+    </header>
+
+    <nav class="pd-tabs" aria-label="Secciones del paciente">
+      <button type="button" (click)="selectTab('summary')" [class.on]="tab === 'summary'"><mat-icon
+          aria-hidden="true">grid_view</mat-icon>Resumen</button>
+      <button type="button" (click)="selectTab('history')" [class.on]="tab === 'history'"><mat-icon
+          aria-hidden="true">assignment</mat-icon>Historial clínico</button>
+      <button type="button" (click)="selectTab('evolution')" [class.on]="tab === 'evolution'"><mat-icon
+          aria-hidden="true">trending_up</mat-icon>Evolución</button>
+      <a [routerLink]="['/nutrition', 'patients', petId]"><mat-icon aria-hidden="true">restaurant</mat-icon>Plan
+        alimentario</a>
+    </nav>
+
+    <div class="pd-grid">
+      <div class="pd-main">
+
+        <!-- ===== RESUMEN ===== -->
+        <ng-container *ngIf="tab === 'summary'">
+          <article class="pd-card">
+            <header class="pd-title"><span class="ic mint"><mat-icon aria-hidden="true">badge</mat-icon></span>
+              <h2>Información del paciente</h2>
+            </header>
+            <dl class="pd-facts">
+              <div>
+                <dt>Nombre</dt>
+                <dd>{{ name }}</dd>
+              </div>
+              <div>
+                <dt>Especie</dt>
+                <dd>{{ species ? speciesLabel(species) : 'No informada' }}</dd>
+              </div>
+              <div>
+                <dt>Última atención</dt>
+                <dd>{{ lastAttentionDate ? formatShort(lastAttentionDate) : 'Sin registro' }}</dd>
+              </div>
+              <div>
+                <dt>Raza</dt>
+                <dd>{{ info?.breed || 'No informada' }}</dd>
+              </div>
+              <div>
+                <dt>Sexo</dt>
+                <dd>{{ sexText }}</dd>
+              </div>
+              <div>
+                <dt>Edad</dt>
+                <dd>{{ ageText }}</dd>
+              </div>
+              <div>
+                <dt>Peso actual</dt>
+                <dd>{{ lastWeight }}</dd>
+              </div>
+              <div>
+                <dt>Registrado</dt>
+                <dd>{{ info?.registeredAt ? formatShort(info?.registeredAt ?? '') : '—' }}</dd>
+              </div>
+              <div class="wide">
+                <dt>ID de mascota</dt>
+                <dd class="mono">{{ petId }}</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="pd-card">
+            <header class="pd-title"><span class="ic blue"><mat-icon
+                  aria-hidden="true">medical_services</mat-icon></span>
+              <div>
+                <h2>Información clínica y condición activa</h2><small>Última atención registrada</small>
+              </div>
+              <a *ngIf="clinicId" class="pd-btn soft small" [routerLink]="['/medication/patients', petId]"
+                [queryParams]="{ clinicId: clinicId }">Plan de medicación</a>
+            </header>
+            <p *ngIf="loadingHistory" role="status" class="muted">Cargando historial...</p>
+            <p class="feedback" role="alert" *ngIf="historyError">{{ historyError }}</p>
+            <ng-container *ngIf="!loadingHistory && !historyError">
+              <p class="empty" *ngIf="!latestAttention">Todavía no hay atenciones registradas para este paciente.</p>
+              <ng-container *ngIf="latestAttention as a">
+                <div class="pd-box"><span class="pd-label"><mat-icon
+                      aria-hidden="true">verified_user</mat-icon>Condición principal diagnosticada</span><strong>{{
+                    a.diagnosis }}</strong>
+                  <p>Motivo: {{ a.reason }}</p>
+                </div>
+                <div class="pd-box"><span class="pd-label"><mat-icon aria-hidden="true">medication</mat-icon>Tratamiento
+                    actual</span>
+                  <p class="strong">{{ a.treatmentSummary }}</p>
+                </div>
+                <div class="pd-two">
+                  <div class="pd-box"><span class="pd-label">Observaciones</span>
+                    <p>{{ a.observations || 'Sin observaciones' }}</p>
+                  </div>
+                  <div class="pd-box"><span class="pd-label">Última cita realizada</span><strong>{{
+                      formatShort(a.attentionDate) }}</strong></div>
+                </div>
+              </ng-container>
             </ng-container>
+          </article>
+        </ng-container>
+
+        <!-- ===== HISTORIAL ===== -->
+        <ng-container *ngIf="tab === 'history'">
+          <header class="pd-title wide-title">
+            <span class="ic mint"><mat-icon aria-hidden="true">assignment</mat-icon></span>
+            <div>
+              <h2>Historial clínico de {{ name }}</h2><small>{{ history?.attentions?.length || 0 }} registros clínicos
+                ordenados cronológicamente</small>
+            </div>
+            <button type="button" class="pd-btn soft small" (click)="loadHistory()"
+              [disabled]="loadingHistory || !clinicId">Actualizar</button>
+          </header>
+          <p *ngIf="loadingHistory" role="status" class="muted">Cargando historial...</p>
+          <p class="feedback" role="alert" *ngIf="historyError">{{ historyError }}</p>
+          <ng-container *ngIf="history && !loadingHistory">
+            <p class="muted" *ngIf="history.message">{{ history.message }}</p>
+            <p class="empty pd-card" *ngIf="!history.attentions.length">Todavía no hay atenciones registradas para este
+              paciente.</p>
+            <article class="pd-card pd-record" *ngFor="let a of history.attentions">
+              <header><strong>{{ a.attentionDate | date:'dd MMM yyyy' }}</strong><span class="chip mint">{{
+                  a.attentionDate | date:'HH:mm' }} hrs</span></header>
+              <div class="pd-box"><span class="pd-label">Motivo clínico</span><strong>{{ a.reason }}</strong></div>
+              <div class="pd-box"><span class="pd-label"><mat-icon
+                    aria-hidden="true">monitor_heart</mat-icon>Diagnóstico / Condición relacionada</span>
+                <p>{{ a.diagnosis }}</p>
+              </div>
+              <div class="pd-box"><span class="pd-label"><mat-icon aria-hidden="true">medication</mat-icon>Tratamiento e
+                  indicaciones registradas</span>
+                <p>{{ a.treatmentSummary }}</p>
+              </div>
+              <div class="pd-box" *ngIf="a.observations"><span class="pd-label">Observaciones</span>
+                <p>{{ a.observations }}</p>
+              </div>
+              <div class="pd-ind" *ngIf="a.indicators.length"><span class="chip gray" *ngFor="let i of a.indicators">{{
+                  i.name }}: {{ i.value }} {{ i.unit }}</span></div>
+            </article>
           </ng-container>
-        </div>
+        </ng-container>
+
+        <!-- ===== EVOLUCIÓN ===== -->
+        <ng-container *ngIf="tab === 'evolution'">
+          <article class="pd-card">
+            <header class="pd-title"><span class="ic mint"><mat-icon aria-hidden="true">query_stats</mat-icon></span>
+              <div>
+                <h2>Evolución clínica</h2><small>Monitoreo longitudinal de parámetros registrados</small>
+              </div>
+              <button type="button" class="pd-btn soft small" (click)="loadEvolution()"
+                [disabled]="loadingEvolution || !clinicId">Actualizar</button>
+            </header>
+            <p *ngIf="loadingEvolution" role="status" class="muted">Cargando evolución...</p>
+            <p class="feedback" role="alert" *ngIf="evolutionError">{{ evolutionError }}</p>
+            <ng-container *ngIf="evolution && !loadingEvolution">
+              <p class="muted" *ngIf="!evolution.hasSufficientData">Aún no hay suficientes mediciones comparables para
+                interpretar tendencias.</p>
+              <p class="empty" *ngIf="!indicatorGroups.length">Todavía no hay indicadores clínicos registrados.</p>
+              <div class="pd-kpis" *ngIf="indicatorGroups.length">
+                <div class="pd-kpi" *ngFor="let g of indicatorGroups">
+                  <span class="pd-label">{{ g.label }}</span>
+                  <strong>{{ lastEntry(g).value }} <small>{{ g.unit }}</small></strong>
+                  <small>{{ g.entries.length }} medición(es) • última {{ formatShort(lastEntry(g).attentionDate)
+                    }}</small>
+                </div>
+              </div>
+            </ng-container>
+          </article>
+
+          <ng-container *ngIf="evolution && !loadingEvolution">
+            <article class="pd-card" *ngFor="let g of indicatorGroups">
+              <div class="pd-chart-head">
+                <div>
+                  <h3>{{ g.label }}</h3><small>Evaluación seriada en los últimos controles</small>
+                </div><span class="chip mint">{{ g.unit }}</span>
+              </div>
+              <div class="pd-chart" *ngIf="g.entries.length > 1; else single">
+                <svg viewBox="0 0 312 150" role="img" [attr.aria-label]="'Evolución de ' + g.label">
+                  <line x1="16" y1="112" x2="300" y2="112" stroke="#e2e8f0" />
+                  <polyline [attr.points]="dotPoints(g)" fill="none" stroke="#14b8a6" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round" />
+                  <ng-container *ngFor="let d of dots(g); let i = index">
+                    <circle [attr.cx]="d.x" [attr.cy]="d.y" r="4" fill="#14b8a6" />
+                    <text [attr.x]="d.x" [attr.y]="d.y - 9" text-anchor="middle" font-size="10" font-weight="700"
+                      fill="#12304a">{{ d.value }}</text>
+                    <text *ngIf="g.entries.length <= 5 || i === 0 || i === g.entries.length - 1" [attr.x]="d.x" y="130"
+                      text-anchor="middle" font-size="8.5" fill="#64748b">{{ d.date }}</text>
+                  </ng-container>
+                </svg>
+              </div>
+              <ng-template #single>
+                <p class="muted">Se necesitan al menos 2 mediciones para dibujar la tendencia.</p>
+              </ng-template>
+            </article>
+          </ng-container>
+
+          <article class="pd-card" *ngIf="latestAttention as a">
+            <header class="pd-title"><span class="ic blue"><mat-icon aria-hidden="true">fact_check</mat-icon></span>
+              <div>
+                <h2>Último control clínico registrado</h2><small>{{ formatShort(a.attentionDate) }}</small>
+              </div>
+            </header>
+            <div class="pd-box"><span class="pd-label"><mat-icon aria-hidden="true">stethoscope</mat-icon>Diagnóstico
+                actual</span><strong>{{ a.diagnosis }}</strong></div>
+            <div class="pd-box" *ngIf="a.observations"><span class="pd-label">Observaciones médicas</span>
+              <p>{{ a.observations }}</p>
+            </div>
+            <div class="pd-box"><span class="pd-label">Plan terapéutico mantenido</span>
+              <p>{{ a.treatmentSummary }}</p>
+            </div>
+          </article>
+        </ng-container>
       </div>
-      <aside>
-        <div class="panel next-card">
-          <span class="pill">Próxima cita programada</span>
+
+      <!-- ===== COLUMNA DERECHA ===== -->
+      <aside class="pd-side">
+        <div class="pd-card pd-next">
+          <div class="pd-next-top"><span class="chip strong"><mat-icon aria-hidden="true">event</mat-icon>Próxima cita
+              programada</span>
+            <small *ngIf="nextAppointment as n">{{ daysUntil(n) }}</small>
+          </div>
           <p *ngIf="nextAppointmentState === 'loading'" role="status" class="muted">Buscando citas...</p>
           <p *ngIf="nextAppointmentState === 'error'" class="muted">No se pudo consultar la próxima cita.</p>
           <ng-container *ngIf="nextAppointmentState === 'done'">
             <ng-container *ngIf="nextAppointment as n; else noNext">
               <h3>{{ nextAppointmentDate(n) }}</h3>
-              <p class="muted">{{ n.startTime.slice(0, 5) }} — {{ n.endTime.slice(0, 5) }}</p>
-              <div class="clinical-box"><span>Motivo</span><strong>{{ n.reason }}</strong></div>
-              <a class="button secondary small" routerLink="/agenda">Ver en agenda</a>
+              <p class="pd-when"><mat-icon aria-hidden="true">schedule</mat-icon><b>{{ n.startTime.slice(0, 5) }}
+                  hrs</b> • {{ n.endTime.slice(0, 5) }}</p>
+              <div class="pd-box white"><span class="pd-label">Motivo clínico</span><strong>{{ n.reason }}</strong>
+              </div>
+              @if (sameDay.length) {
+              <div class="nx-more">
+                <span>Otras citas ese día</span>
+                @for (a of sameDay; track a.appointmentId) {
+                <p><mat-icon aria-hidden="true">schedule</mat-icon>{{ a.startTime.slice(0, 5) }} — {{ a.endTime.slice(0,
+                  5) }} · {{ a.reason }}</p>
+                }
+              </div>
+              }
+              <div class="pd-next-actions"><a class="pd-btn soft" routerLink="/agenda">Reagendar</a><a
+                  class="pd-btn blue" routerLink="/agenda">Ver detalles de cita</a></div>
             </ng-container>
-            <ng-template #noNext><p class="muted">No hay citas programadas en los próximos 60 días.</p></ng-template>
+            <ng-template #noNext>
+              <p class="muted">No hay citas programadas en los próximos 60 días.</p>
+            </ng-template>
           </ng-container>
         </div>
       </aside>
-    </div>
-
-    <div class="panel detail-body" *ngIf="tab === 'history'">
-      <div class="section-title"><h2>Historial clínico</h2><button type="button" class="button secondary small" (click)="loadHistory()" [disabled]="loadingHistory || !clinicId">Actualizar</button></div>
-      <p *ngIf="loadingHistory" role="status">Cargando historial...</p>
-      <p class="feedback" role="alert" *ngIf="historyError">{{ historyError }}</p>
-      <ng-container *ngIf="history && !loadingHistory">
-        <p class="muted" *ngIf="history.message">{{ history.message }}</p>
-        <p class="empty" *ngIf="!history.attentions.length">Todavía no hay atenciones registradas para este paciente.</p>
-        <article class="record-card" *ngFor="let a of history.attentions">
-          <header class="record-head"><strong>{{ a.attentionDate | date:'dd/MM/yyyy HH:mm' }}</strong></header>
-          <dl class="details">
-            <div><dt>Motivo</dt><dd>{{ a.reason }}</dd></div>
-            <div><dt>Diagnóstico</dt><dd>{{ a.diagnosis }}</dd></div>
-            <div><dt>Tratamiento</dt><dd>{{ a.treatmentSummary }}</dd></div>
-            <div *ngIf="a.observations"><dt>Observaciones</dt><dd>{{ a.observations }}</dd></div>
-          </dl>
-          <ul class="record-indicators" *ngIf="a.indicators.length">
-            <li *ngFor="let i of a.indicators">{{ i.name }}: {{ i.value }} {{ i.unit }}</li>
-          </ul>
-        </article>
-      </ng-container>
-    </div>
-
-    <div class="panel detail-body" *ngIf="tab === 'evolution'">
-      <div class="section-title"><h2>Evolución clínica</h2><button type="button" class="button secondary small" (click)="loadEvolution()" [disabled]="loadingEvolution || !clinicId">Actualizar</button></div>
-      <p *ngIf="loadingEvolution" role="status">Cargando evolución...</p>
-      <p class="feedback" role="alert" *ngIf="evolutionError">{{ evolutionError }}</p>
-      <ng-container *ngIf="evolution && !loadingEvolution">
-        <p class="muted" *ngIf="!evolution.hasSufficientData">Aún no hay suficientes mediciones comparables para interpretar tendencias.</p>
-        <p class="empty" *ngIf="!indicatorGroups.length">Todavía no hay indicadores clínicos registrados.</p>
-        <div class="evolution-grid" *ngIf="indicatorGroups.length">
-          <article class="indicator-card" *ngFor="let group of indicatorGroups">
-            <div class="indicator-heading"><h3>{{ group.label }}</h3><span>{{ group.unit }}</span></div>
-            <p class="muted">{{ group.entries.length }} medición(es) registrada(s)</p>
-            <svg *ngIf="group.entries.length > 1" class="evolution-chart" viewBox="0 0 312 124" role="img" [attr.aria-label]="'Evolución de ' + group.label">
-              <line x1="16" y1="110" x2="300" y2="110" stroke="#cbd5e1"/>
-              <polyline [attr.points]="points(group)" fill="none" stroke="#0d9488" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <table class="indicator-table"><thead><tr><th>Fecha</th><th>Valor</th></tr></thead><tbody>
-              <tr *ngFor="let entry of group.entries"><td>{{ entry.attentionDate | date:'dd/MM/yyyy' }}</td><td>{{ entry.value }} {{ entry.unit }}</td></tr>
-            </tbody></table>
-          </article>
-        </div>
-      </ng-container>
     </div>
   </ng-container>
 </section>
