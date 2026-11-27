@@ -36,6 +36,11 @@ export const routes: Routes = [
         path: '',
         component: CareShellComponent,
         children: [
+          {
+            path: 'agenda/new',
+            loadComponent: () =>
+              import('./pet-clinical-care/schedule.component').then((m) => m.ScheduleComponent),
+          },
           { path: 'agenda', component: AgendaComponent },
           {
             path: 'patients',
@@ -46,6 +51,11 @@ export const routes: Routes = [
             path: 'patients/:petId',
             loadComponent: () =>
               import('./pet-clinical-care/patient-detail.component').then((m) => m.PatientDetailComponent),
+          },
+          {
+            path: 'patients/:petId/schedule',
+            loadComponent: () =>
+              import('./pet-clinical-care/schedule.component').then((m) => m.ScheduleComponent),
           },
           {
             path: 'patients/:petId/attention',
