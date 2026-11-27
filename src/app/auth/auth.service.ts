@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -19,6 +19,7 @@ const OAUTH_VERIFIER_KEY = 'vetpax_web_oauth_verifier';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly ngZone = inject(NgZone);
 
   private get realmUrl(): string {
     return `${environment.keycloakUrl}/realms/${environment.keycloakRealm}/protocol/openid-connect`;
@@ -109,7 +110,7 @@ export class AuthService {
       String(Date.now() + response.expires_in * 1000 - 15000),
     );
 
-    await this.router.navigateByUrl('/dashboard', { replaceUrl: true });
+  await this.ngZone.run(() => this.router.navigateByUrl('/dashboard', { replaceUrl: true }));
   }
 
   /** Public backend registration endpoint (creates a pet-owner account). */

@@ -1,10 +1,5 @@
-import { Component, ViewEncapsulation, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { TranslateModule } from '@ngx-translate/core';
-import { AuthService } from '../../auth/auth.service';
-import { LanguageSwitcherComponent } from '../../language-switcher/language-switcher.component';
+import { Component, ViewEncapsulation } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 
 /**
  * Temporary frame for the care screens (top bar + content area) so they work on their own
@@ -16,20 +11,8 @@ import { LanguageSwitcherComponent } from '../../language-switcher/language-swit
   selector: 'app-care-shell',
   standalone: true,
   encapsulation: ViewEncapsulation.None,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, TranslateModule, LanguageSwitcherComponent],
+  imports: [RouterOutlet],
   template: `
-    <header class="care-topbar">
-      <a class="care-brand" routerLink="/dashboard"><mat-icon>pets</mat-icon><span>VetPax</span></a>
-      <nav class="care-nav" [attr.aria-label]="'care.nav.label' | translate">
-        <a routerLink="/patients" routerLinkActive="active"><mat-icon>pets</mat-icon>{{ 'care.nav.patients' | translate }}</a>
-        <a routerLink="/agenda" routerLinkActive="active"><mat-icon>calendar_month</mat-icon>{{ 'care.nav.agenda' | translate }}</a>
-        <a routerLink="/medication" routerLinkActive="active"><mat-icon>medication</mat-icon>{{ 'care.nav.medication' | translate }}</a>
-        <a routerLink="/nutrition" routerLinkActive="active"><mat-icon>restaurant</mat-icon>{{ 'care.nav.nutrition' | translate }}</a>
-      </nav>
-      <span class="care-spacer"></span>
-      <app-language-switcher />
-      <button mat-button type="button" (click)="auth.logout()"><mat-icon>logout</mat-icon>{{ 'care.nav.logout' | translate }}</button>
-    </header>
     <main class="care-main"><router-outlet /></main>
   `,
   styles: [`
@@ -75,5 +58,5 @@ import { LanguageSwitcherComponent } from '../../language-switcher/language-swit
   `],
 })
 export class CareShellComponent {
-  protected readonly auth = inject(AuthService);
+  
 }
