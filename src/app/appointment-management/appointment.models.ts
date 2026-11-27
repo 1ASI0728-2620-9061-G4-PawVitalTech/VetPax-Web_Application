@@ -41,3 +41,26 @@ export interface RescheduleAppointment {
   date: string;
   startTime: string;
 }
+
+export interface AvailabilitySlot {
+  startTime: string;
+  endTime: string;
+}
+
+export interface AvailabilityResponse {
+  clinicId: string;
+  veterinarianId: string;
+  date: string;
+  timeZoneId: string;
+  durationMinutes: number | string;
+  slots: AvailabilitySlot[];
+}
+
+export interface ScheduleAppointmentPayload {
+  petId: string;
+  clinicId: string;
+  veterinarianId: string;
+  date: string;
+  startTime: string;
+  reason: string;
+}

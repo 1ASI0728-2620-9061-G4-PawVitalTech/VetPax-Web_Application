@@ -5,6 +5,8 @@ import { environment } from '../../environments/environment';
 import {
   AppointmentAgenda,
   AppointmentDetail,
+  AvailabilityResponse,
+  ScheduleAppointmentPayload,
   ClinicDirectoryPage,
   RescheduleAppointment,
 } from './appointment.models';
@@ -22,6 +24,15 @@ export class AppointmentService {
   agenda(clinicId: string, from: string, to: string): Observable<AppointmentAgenda> {
     const params = new HttpParams().set('clinicId', clinicId).set('from', from).set('to', to);
     return this.http.get<AppointmentAgenda>(`${this.appointmentsUrl}/agenda`, { params });
+  }
+
+  availability(clinicId: string, veterinarianId: string, date: string): Observable<AvailabilityResponse> {
+    const params = new HttpParams().set('clinicId', clinicId).set('veterinarianId', veterinarianId).set('date', date);
+    return this.http.get<AvailabilityResponse>(`${this.appointmentsUrl}/availability`, { params });
+  }
+
+  schedule(payload: ScheduleAppointmentPayload): Observable<unknown> {
+    return this.http.post<unknown>(this.appointmentsUrl, payload);
   }
 
   detail(appointmentId: string): Observable<AppointmentDetail> {
