@@ -1,8 +1,10 @@
-import { Component, signal, inject } from '@angular/core';
+import { Component, HostListener, signal, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { ClinicContextService } from '../clinic-context.service';
+import { ClinicService } from '../../clinic-management/clinic.service';
+import { OpeningHours } from '../../clinic-management/clinic.models';
 import { userDisplayName } from '../user-claims';
 
 interface NavigationItem {
@@ -10,6 +12,19 @@ interface NavigationItem {
   path: string;
   icon: string;
   roles: readonly string[];
+}
+
+function isOpenNow(hours: OpeningHours[] | null | undefined): boolean | null {
+  if (!hours?.length) return null;
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const isToday = (h: OpeningHours) => {
+    const d = h.dayOfWeek as number | string;
+    return typeof d === 'string' ? d === names[now.getDay()] : d === now.getDay();
+  };
+  return hours.some((h) => isToday(h) && minutes >= toMin(h.openTime) && minutes < toMin(h.closeTime));
 }
 
 @Component({
@@ -23,15 +38,23 @@ export class AuthenticatedLayoutComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly clinicContext = inject(ClinicContextService);
-
+  private readonly clinicService = inject(ClinicService);
+  protected readonly clinicOpen = signal<boolean | null>(null);
   protected readonly clinicName = signal('');
   protected readonly userName = userDisplayName(this.auth.accessToken);
 
   constructor() {
     if (this.auth.hasRole('veterinarian') || this.auth.hasRole('clinic_administrator')) {
       this.clinicContext.clinics().subscribe({
-        next: (clinics) => this.clinicName.set(clinics[0]?.name ?? ''),
-        error: () => undefined,
+        next: (clinics) => {
+          this.clinicName.set(clinics[0]?.name ?? '');
+          if (clinics[0]) {
+            this.clinicService.get(clinics[0].clinicId).subscribe({
+              next: (clinic) => this.clinicOpen.set(isOpenNow(clinic.openingHours)),
+              error: () => undefined,
+            });
+          }
+        }, error: () => undefined,
       });
     }
   }
@@ -50,11 +73,9 @@ export class AuthenticatedLayoutComponent {
   );
 
   private readonly navigation: NavigationItem[] = [
-    { label: 'Pacientes', path: '/patients', icon: '🐾', roles: ['veterinarian'] },
-    { label: 'Agenda', path: '/agenda', icon: '📅', roles: ['veterinarian'] },
-    { label: 'Medicación', path: '/medication', icon: '💊', roles: ['veterinarian'] },
-    { label: 'Nutrición', path: '/nutrition', icon: '🥣', roles: ['veterinarian'] },
-    { label: 'Clínica', path: '/clinic', icon: '🏥', roles: ['clinic_administrator'] },
+    { label: 'Pacientes', path: '/patients', icon: 'pets', roles: ['veterinarian'] },
+    { label: 'Agenda', path: '/agenda', icon: 'calendar_month', roles: ['veterinarian'] },
+    { label: 'Clínica', path: '/clinic', icon: 'add_box', roles: ['veterinarian', 'clinic_administrator'] },
   ];
 
   protected readonly visibleNavigation = this.navigation.filter((item) =>
@@ -63,13 +84,21 @@ export class AuthenticatedLayoutComponent {
 
   protected get roleLabel(): string {
     if (this.auth.hasRole('clinic_administrator')) return 'Administrador de clínica';
-    if (this.auth.hasRole('veterinarian')) return 'Veterinario';
+    if (this.auth.hasRole('veterinarian')) return 'Médico Veterinario';
     if (this.auth.hasRole('owner')) return 'Propietario';
     return 'Usuario';
   }
 
   protected get roleInitial(): string {
     return (this.userName || this.roleLabel).charAt(0).toUpperCase();
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  protected onKey(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      document.querySelector<HTMLInputElement>('.topbar-search input')?.focus();
+    }
   }
 
   protected toggleSidebar(): void {
