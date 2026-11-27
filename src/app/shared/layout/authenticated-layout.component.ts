@@ -1,4 +1,4 @@
-import { Component, HostListener, signal, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, signal, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
@@ -6,6 +6,7 @@ import { ClinicContextService } from '../clinic-context.service';
 import { ClinicService } from '../../clinic-management/clinic.service';
 import { OpeningHours } from '../../clinic-management/clinic.models';
 import { userDisplayName } from '../user-claims';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 
 interface NavigationItem {
   label: string;
@@ -34,16 +35,18 @@ function isOpenNow(hours: OpeningHours[] | null | undefined): boolean | null {
   templateUrl: './authenticated-layout.component.html',
   styleUrl: './authenticated-layout.component.css',
 })
-export class AuthenticatedLayoutComponent {
+export class AuthenticatedLayoutComponent implements OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly clinicContext = inject(ClinicContextService);
   private readonly clinicService = inject(ClinicService);
+  private readonly realtime = inject(RealtimeService);
   protected readonly clinicOpen = signal<boolean | null>(null);
   protected readonly clinicName = signal('');
   protected readonly userName = userDisplayName(this.auth.accessToken);
 
   constructor() {
+    this.realtime.connect();
     if (this.auth.hasRole('veterinarian') || this.auth.hasRole('clinic_administrator')) {
       this.clinicContext.clinics().subscribe({
         next: (clinics) => {
@@ -57,6 +60,10 @@ export class AuthenticatedLayoutComponent {
         }, error: () => undefined,
       });
     }
+  }
+
+  ngOnDestroy(): void {
+    this.realtime.disconnect();
   }
 
   protected get canSearch(): boolean {

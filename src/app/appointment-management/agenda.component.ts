@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { RealtimeService } from '../core/realtime/realtime.service';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -50,6 +53,8 @@ export class AgendaComponent implements OnInit {
   vetLegend: { id: string; label: string; color: string }[] = [];
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   clinics: ClinicDirectoryItem[] = [];
   selectedClinicId = '';
@@ -186,6 +191,14 @@ export class AgendaComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.realtime.events$
+      .pipe(
+        filter(event =>
+          event.eventType === 'appointment.updated' ||
+          event.eventType === 'clinical.attention.created'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.loadAgenda(false));
     this.appointments.clinics().subscribe({
       next: (page) => {
         this.clinics = page.items;

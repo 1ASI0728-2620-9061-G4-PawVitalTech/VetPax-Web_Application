@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { RealtimeService } from '../core/realtime/realtime.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { ClinicalService } from './clinical.service';
@@ -25,6 +28,8 @@ export class PatientDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ClinicalService);
   private readonly appointments = inject(AppointmentService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly context = inject(PatientContextService);
   readonly speciesEmoji = speciesEmoji;
   readonly speciesLabel = speciesLabel;
@@ -74,6 +79,16 @@ export class PatientDetailComponent implements OnInit {
       this.loadInfo();
       this.loadNextAppointment();
     }
+    this.realtime.events$
+      .pipe(
+        filter(event => event.eventType === 'clinical.attention.created'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.loadHistory();
+        this.loadNextAppointment();
+        if (this.evolution) this.loadEvolution();
+      });
   }
 
   selectTab(tab: Tab): void {
