@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ClinicalService } from './clinical.service';
 import { ClinicalEvolution, ClinicalRecordAttention, ClinicalRecordHistory, EvolutionEntry } from './clinical.models';
@@ -7,6 +7,9 @@ import { AppointmentService } from '../appointment-management/appointment.servic
 import { AgendaAppointment } from '../appointment-management/appointment.models';
 import { addDays, formatLong, formatShort, fromApiDate, toApiDate } from '../shared/date-es';
 import { speciesEmoji, speciesLabel } from '../shared/species';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { RealtimeService } from '../core/realtime/realtime.service';
 
 interface IndicatorGroup { label: string; unit: string; entries: EvolutionEntry[]; }
 type Tab = 'summary' | 'evolution' | 'history';
@@ -22,6 +25,8 @@ export class PatientDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ClinicalService);
   private readonly appointments = inject(AppointmentService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly speciesEmoji = speciesEmoji;
   readonly speciesLabel = speciesLabel;
   readonly formatShort = formatShort;
@@ -61,6 +66,17 @@ export class PatientDetailComponent implements OnInit {
       this.loadHistory();
       this.loadNextAppointment();
     }
+
+    this.realtime.events$
+      .pipe(
+        filter(event => event.eventType === 'clinical.attention.created'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.loadHistory();
+        this.loadNextAppointment();
+        if (this.evolution) this.loadEvolution();
+      });
   }
 
   selectTab(tab: Tab): void {

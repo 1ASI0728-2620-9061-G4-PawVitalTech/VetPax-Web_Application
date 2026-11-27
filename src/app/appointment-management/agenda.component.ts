@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,6 +12,9 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { AgendaAppointment, AppointmentDetail, ClinicDirectoryItem } from './appointment.models';
 import { AppointmentService } from './appointment.service';
 import { formatRange, formatShort, fromApiDate, weekdayShort } from '../shared/date-es';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { RealtimeService } from '../core/realtime/realtime.service';
 
 export interface AgendaBlock {
   appointment: AgendaAppointment;
@@ -42,6 +45,8 @@ export class AgendaComponent implements OnInit {
   private readonly appointments = inject(AppointmentService);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   clinics: ClinicDirectoryItem[] = [];
   selectedClinicId = '';
@@ -122,6 +127,15 @@ export class AgendaComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.realtime.events$
+      .pipe(
+        filter(event =>
+          event.eventType === 'appointment.updated' ||
+          event.eventType === 'clinical.attention.created'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.loadAgenda(false));
+
     this.appointments.clinics().subscribe({
       next: (page) => {
         this.clinics = page.items;
