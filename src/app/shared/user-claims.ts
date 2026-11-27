@@ -18,3 +18,14 @@ export function userDisplayName(token: string | null | undefined): string {
     return '';
   }
 }
+
+
+export function userSub(token: string | null | undefined): string {
+  if (!token) return '';
+  try {
+    const claims = JSON.parse(decode(token.split('.')[1] ?? '')) as Record<string, unknown>;
+    return typeof claims['sub'] === 'string' ? (claims['sub'] as string) : '';
+  } catch {
+    return '';
+  }
+}
