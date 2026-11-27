@@ -1,210 +1,233 @@
-<main class="content">
-    <header class="topbar">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Clínica activa</mat-label>
-        <mat-select [value]="selectedClinicId" (selectionChange)="selectClinic($event.value)">
-          @for (item of clinics; track item.clinicId) {
-            <mat-option [value]="item.clinicId">{{ item.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <span class="portal-status"><i></i> Portal clínico</span>
-    </header>
+<section class="cl">
+  <header class="cl-head">
+    <div>
+      <span class="cl-eyebrow">CONFIGURACIÓN & FICHA</span>
+      <h1>{{ canManage ? 'Clínicas' : 'Clínica' }}</h1>
+      <p>
+        {{
+        canManage
+        ? 'Crea y administra las clínicas veterinarias, sus horarios y los profesionales vinculados.'
+        : 'Consulta la información general de la clínica veterinaria.'
+        }}
+      </p>
+    </div>
+  </header>
 
-    <section class="page-heading">
-      <div>
-        <span>CONFIGURACIÓN & FICHA</span>
-        <h1>Clínica</h1>
-        <p>Consulta y gestiona la información general de la clínica veterinaria.</p>
+  <div class="cl-grid" [class.single]="!showList">
+    @if (showList) {
+    <aside class="cl-list" aria-label="Clínicas">
+      <div class="cl-search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" placeholder="Buscar clínica…" [value]="search"
+          (input)="search = $any($event.target).value" />
       </div>
-      @if (clinic && canManage && !editing) {
-        <button mat-flat-button type="button" class="primary-action" (click)="startEditing()">
-          <mat-icon>edit</mat-icon>Editar información
-        </button>
+      <p class="cl-count">{{ clinics.length }} {{ clinics.length === 1 ? 'clínica' : 'clínicas' }}</p>
+      @for (c of filtered; track c.clinicId) {
+      <button type="button" class="cl-item" [class.on]="c.clinicId === selectedClinicId && mode !== 'create'"
+        (click)="selectClinic(c.clinicId)">
+        <span class="cl-item-ico"><mat-icon aria-hidden="true">local_hospital</mat-icon></span>
+        <span class="cl-item-text">
+          <strong>{{ c.name }}</strong>
+          <small>{{ c.address }}</small>
+        </span>
+      </button>
+      } @empty {
+      <p class="cl-empty-small">{{ clinics.length ? 'Sin resultados.' : 'Aún no hay clínicas.' }}</p>
       }
-    </section>
+      @if (canManage) {
+      <button type="button" class="cl-item add" [class.on]="mode === 'create'" (click)="startCreate()">
+        <span class="cl-item-ico"><mat-icon aria-hidden="true">add</mat-icon></span>
+        <span class="cl-item-text"><strong>Nueva clínica</strong><small>Registrar otra sede</small></span>
+      </button>
+      }
+    </aside>
+    }
 
-    @if (loading) {
-      <div class="state">
-        <mat-spinner diameter="44"></mat-spinner>
-        <p>Cargando clínica…</p>
-      </div>
-    } @else if (errorMessage) {
-      <div class="state error">
-        <mat-icon>error_outline</mat-icon>
-        <p>{{ errorMessage }}</p>
-        @if (selectedClinicId) {
-          <button mat-stroked-button (click)="selectClinic(selectedClinicId)">Reintentar</button>
-        }
-      </div>
-    } @else if (!clinic) {
-      <div class="state">
-        <mat-icon>domain_disabled</mat-icon>
-        <p>No hay clínicas disponibles.</p>
-      </div>
-    } @else if (editing) {
-      <form class="edit-card" [formGroup]="profileForm" (ngSubmit)="save()">
-        <div class="section-title">
-          <mat-icon>edit_note</mat-icon>
+    <div class="cl-main">
+      @if (mode !== 'view') {
+      <form class="cl-card cl-form" [formGroup]="profileForm" (ngSubmit)="save()">
+        <div class="cl-card-head">
+          <span class="cl-ico"><mat-icon aria-hidden="true">{{ mode === 'create' ? 'add_business' : 'edit_note'
+              }}</mat-icon></span>
           <div>
-            <h2>Editar clínica</h2>
-            <p>Actualiza los datos que admite el backend de VetPax.</p>
+            <h2>{{ mode === 'create' ? 'Nueva clínica' : 'Editar clínica' }}</h2>
+            <p>{{ mode === 'create' ? 'Registra los datos y el horario de atención de la nueva sede.' : 'Actualiza los
+              datos y el horario de atención.' }}</p>
           </div>
         </div>
-        <div class="form-grid">
-          <mat-form-field
-            ><mat-label>Nombre</mat-label><input matInput formControlName="name"
-          /></mat-form-field>
-          <mat-form-field
-            ><mat-label>Dirección</mat-label><input matInput formControlName="address"
-          /></mat-form-field>
-          <mat-form-field
-            ><mat-label>Teléfono</mat-label><input matInput formControlName="phone"
-          /></mat-form-field>
-          <mat-form-field
-            ><mat-label>Correo de contacto</mat-label
-            ><input matInput type="email" formControlName="contactEmail"
-          /></mat-form-field>
+
+        <div class="cl-fields">
+          <label>Nombre <b>*</b>
+            <input formControlName="name" placeholder="Ej. Veterinaria San Patitas" />
+          </label>
+          <label>Dirección <b>*</b>
+            <input formControlName="address" placeholder="Av. / Calle, distrito, ciudad" />
+          </label>
+          <label>Teléfono
+            <input formControlName="phone" placeholder="Ej. 987654321" />
+          </label>
+          <label>Correo de contacto
+            <input type="email" formControlName="contactEmail" placeholder="clinica@correo.com" />
+          </label>
         </div>
-        <h3>Horario de atención</h3>
-        <div class="hours-editor" formArrayName="openingHours">
-          @for (group of openingHours.controls; track $index) {
-            <div class="hours-row" [formGroupName]="$index">
-              <mat-form-field
-                ><mat-label>Día</mat-label
-                ><mat-select formControlName="dayOfWeek">
-                  @for (day of days; track $index) {
-                    <mat-option [value]="$index">{{ day }}</mat-option>
-                  }
-                </mat-select></mat-form-field
-              >
-              <mat-form-field
-                ><mat-label>Apertura</mat-label
-                ><input matInput type="time" formControlName="openTime"
-              /></mat-form-field>
-              <mat-form-field
-                ><mat-label>Cierre</mat-label
-                ><input matInput type="time" formControlName="closeTime"
-              /></mat-form-field>
+
+        <div class="cl-sched-head">
+          <div>
+            <h3>Horario de atención</h3>
+            <p>Activa los días en que atiende la clínica y define su horario.</p>
+          </div>
+          <div class="cl-presets">
+            <button type="button" class="cl-chipbtn" (click)="applyPreset('weekdays')">Lunes a viernes igual</button>
+            <button type="button" class="cl-chipbtn" (click)="applyPreset('all')">Toda la semana igual</button>
+          </div>
+        </div>
+        <p class="cl-hint"><mat-icon aria-hidden="true">info</mat-icon>Los botones copian el horario del lunes.</p>
+
+        <div class="cl-sched" formArrayName="schedule">
+          @for (g of schedule.controls; track $index; let i = $index) {
+          <div class="cl-day" [formGroupName]="i" [class.off]="!g.controls.open.value">
+            <label class="cl-switch" [attr.aria-label]="'Abierto el ' + labels[i]">
+              <input type="checkbox" formControlName="open" />
+              <span class="track"></span>
+            </label>
+            <strong class="cl-day-name">{{ labels[i] }}</strong>
+            @if (g.controls.open.value) {
+            <div class="cl-times">
+              <input type="time" formControlName="openTime" aria-label="Apertura" />
+              <span>a</span>
+              <input type="time" formControlName="closeTime" aria-label="Cierre" />
             </div>
+            } @else {
+            <em class="cl-closed">Cerrado</em>
+            }
+          </div>
           }
         </div>
-        <div class="form-actions">
-          <button mat-button type="button" (click)="cancelEditing()">Cancelar</button>
-          <button
-            mat-flat-button
-            type="submit"
-            class="primary-action"
-            [disabled]="profileForm.invalid || saving"
-          >
-            {{ saving ? 'Guardando…' : 'Guardar cambios' }}
+        <p class="cl-hint soft"><mat-icon aria-hidden="true">event_busy</mat-icon>Feriados y días especiales:
+          próximamente.</p>
+        @if (scheduleError) { <p class="cl-error" role="alert">{{ scheduleError }}</p> }
+
+        <footer class="cl-actions">
+          <button type="button" class="cl-btn ghost" (click)="cancelForm()">Cancelar</button>
+          <button type="submit" class="cl-btn teal" [disabled]="profileForm.invalid || saving">
+            {{ saving ? 'Guardando…' : (mode === 'create' ? 'Crear clínica' : 'Guardar cambios') }}
           </button>
-        </div>
+        </footer>
       </form>
-    } @else {
-      <section class="profile-card">
-        <div class="clinic-title">
-          <span class="clinic-icon"><mat-icon>local_hospital</mat-icon></span>
-          <div>
+      } @else if (loading) {
+      <div class="cl-state"><mat-spinner diameter="44"></mat-spinner>
+        <p>Cargando clínica…</p>
+      </div>
+      } @else if (errorMessage) {
+      <div class="cl-state error">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <p>{{ errorMessage }}</p>
+        @if (selectedClinicId) { <button type="button" class="cl-btn soft"
+          (click)="selectClinic(selectedClinicId)">Reintentar</button> }
+      </div>
+      } @else if (!clinic) {
+      <div class="cl-state">
+        <mat-icon aria-hidden="true">domain_disabled</mat-icon>
+        <p>{{ canManage ? 'Todavía no hay clínicas registradas.' : 'No hay clínicas disponibles.' }}</p>
+        @if (canManage) { <button type="button" class="cl-btn teal" (click)="startCreate()"><mat-icon
+            aria-hidden="true">add</mat-icon>Crear la primera clínica</button> }
+      </div>
+      } @else {
+      <section class="cl-card cl-profile">
+        <div class="cl-title">
+          <span class="cl-ico big"><mat-icon aria-hidden="true">local_hospital</mat-icon></span>
+          <div class="cl-title-text">
             <h2>{{ clinic.name }}</h2>
             <p>Perfil institucional VetPax</p>
           </div>
-          <span class="status"><i></i> Activa</span>
+          <span class="cl-status"><i></i>Activa</span>
+          @if (canManage) {
+          <button type="button" class="cl-btn soft" (click)="startEditing()"><mat-icon
+              aria-hidden="true">edit</mat-icon>Editar</button>
+          }
         </div>
-        <div class="detail-grid">
-          <article>
-            <mat-icon>location_on</mat-icon>
-            <div>
-              <label>DIRECCIÓN</label><strong>{{ clinic.address }}</strong>
-            </div>
-          </article>
-          <article>
-            <mat-icon>phone</mat-icon>
-            <div>
-              <label>TELÉFONO DE CONTACTO</label
-              ><strong>{{ clinic.phone || 'No registrado' }}</strong>
-            </div>
-          </article>
-          <article>
-            <mat-icon>mail</mat-icon>
-            <div>
-              <label>CORREO DE CONTACTO</label
-              ><strong>{{ clinic.contactEmail || 'No registrado' }}</strong>
-            </div>
-          </article>
-          <article>
-            <mat-icon>update</mat-icon>
-            <div>
-              <label>ÚLTIMA ACTUALIZACIÓN</label
-              ><strong>{{ clinic.updatedAt | date: 'medium' }}</strong>
-            </div>
-          </article>
+        <div class="cl-facts">
+          <div><mat-icon aria-hidden="true">location_on</mat-icon><span><small>DIRECCIÓN</small><strong>{{
+                clinic.address }}</strong></span></div>
+          <div><mat-icon aria-hidden="true">call</mat-icon><span><small>TELÉFONO</small><strong>{{ clinic.phone || 'No
+                registrado' }}</strong></span></div>
+          <div><mat-icon aria-hidden="true">mail</mat-icon><span><small>CORREO</small><strong>{{ clinic.contactEmail ||
+                'No registrado' }}</strong></span></div>
+          <div><mat-icon aria-hidden="true">update</mat-icon><span><small>ÚLTIMA ACTUALIZACIÓN</small><strong>{{
+                clinic.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</strong></span></div>
         </div>
       </section>
 
-      <div class="management-grid">
-        <section class="panel">
-          <div class="section-title">
-            <mat-icon>schedule</mat-icon>
+      <div class="cl-two">
+        <section class="cl-card">
+          <div class="cl-card-head">
+            <span class="cl-ico"><mat-icon aria-hidden="true">schedule</mat-icon></span>
             <div>
               <h2>Horario de atención</h2>
-              <p>Horario registrado para esta sede.</p>
+              <p>{{ openDays }} {{ openDays === 1 ? 'día abierto' : 'días abiertos' }} a la semana.</p>
             </div>
           </div>
-          @if (clinic.openingHours.length) {
-            <div class="hours-list">
-              @for (hours of clinic.openingHours; track hours.dayOfWeek) {
-                <div>
-                  <strong>{{ dayName(hours.dayOfWeek) }}</strong
-                  ><span>{{ hours.openTime }} — {{ hours.closeTime }}</span>
-                </div>
+          <div class="cl-week">
+            @for (row of weekRows; track row.label) {
+            <div class="cl-row" [class.closed]="!row.hours.length" [class.today]="row.today">
+              <i></i><strong>{{ row.label }}</strong>
+              @if (row.today) { <span class="cl-today">Hoy</span> }
+              @if (row.hours.length) {
+              <span class="cl-pills">
+                @for (h of row.hours; track h.open) { <span class="cl-pill">{{ h.open }} — {{ h.close }}</span> }
+              </span>
+              } @else {
+              <span class="cl-pill off">Cerrado</span>
               }
             </div>
-          } @else {
-            <p class="empty">No se registraron horarios de atención.</p>
-          }
+            }
+          </div>
         </section>
 
-        <section class="panel">
-          <div class="section-title">
-            <mat-icon>stethoscope</mat-icon>
+        <section class="cl-card">
+          <div class="cl-card-head">
+            <span class="cl-ico"><mat-icon aria-hidden="true">medical_services</mat-icon></span>
             <div>
               <h2>Veterinarios</h2>
-              <p>Profesionales vinculados a la clínica.</p>
+              <p>{{ veterinarians.length }} {{ veterinarians.length === 1 ? 'profesional vinculado' : 'profesionales
+                vinculados' }} a la clínica.</p>
             </div>
           </div>
-          @if (veterinarians.length) {
-            <div class="vet-list">
-              @for (vet of veterinarians; track trackVeterinarian($index, vet)) {
-                <div>
-                  <span class="avatar">V</span>
-                  <div>
-                    <strong>Veterinario</strong><small>{{ vet.veterinarianId }}</small>
-                  </div>
-                  <span class="status compact">Activo</span>
-                </div>
-              }
+          <div class="cl-vets">
+            @for (vet of veterinarians; track vet.veterinarianId; let i = $index) {
+            <div class="cl-vet">
+              <span class="cl-avatar">{{ vetName(vet, i).charAt(0) }}</span>
+              <span class="cl-vet-text">
+                <strong>{{ vetName(vet, i) }}</strong>
+                <small>{{ shortId(vet.veterinarianId) }}</small>
+                    @if (vet.specialty || vet.licenseNumber) {
+                      <small class="cl-meta">{{ vet.specialty }}{{ vet.specialty && vet.licenseNumber ? ' · ' : '' }}{{ vet.licenseNumber ? 'Col. ' + vet.licenseNumber : '' }}</small>
+                    }
+              </span>
+              <button type="button" class="cl-icon" title="Copiar UUID" aria-label="Copiar UUID"
+                (click)="copyId(vet.veterinarianId)"><mat-icon aria-hidden="true">content_copy</mat-icon></button>
+              <span class="cl-tag">Activo</span>
             </div>
-          } @else {
-            <p class="empty">No hay veterinarios vinculados.</p>
-          }
+            } @empty {
+            <p class="cl-empty-small">Aún no hay veterinarios vinculados a esta clínica.</p>
+            }
+          </div>
           @if (canManage) {
-            <form class="link-form" [formGroup]="veterinarianForm" (ngSubmit)="linkVeterinarian()">
-              <mat-form-field subscriptSizing="dynamic"
-                ><mat-label>UUID del veterinario</mat-label>
-                <input matInput formControlName="veterinarianId"
-              /></mat-form-field>
-              <button
-                mat-flat-button
-                type="submit"
-                class="primary-action"
-                [disabled]="veterinarianForm.invalid || saving"
-              >
-                <mat-icon>person_add</mat-icon>Vincular
-              </button>
-            </form>
+          <form class="cl-link" [formGroup]="veterinarianForm" (ngSubmit)="linkVeterinarian()">
+            <label>Vincular veterinario
+              <input formControlName="veterinarianId" placeholder="UUID del veterinario" autocomplete="off" />
+            </label>
+            <button type="submit" class="cl-btn teal" [disabled]="veterinarianForm.invalid || linking">
+              <mat-icon aria-hidden="true">person_add</mat-icon>{{ linking ? 'Vinculando…' : 'Vincular' }}
+            </button>
+          </form>
+          @if (veterinarianForm.controls.veterinarianId.touched && veterinarianForm.controls.veterinarianId.invalid) {
+          <p class="cl-error" role="alert">Ingresa un UUID válido (formato 8-4-4-4-12).</p>
+          }
           }
         </section>
       </div>
-    }
-</main>
+      }
+    </div>
+  </div>
+</section>
