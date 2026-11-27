@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
 import { finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { AppointmentService } from '../appointment-management/appointment.service';
@@ -12,13 +13,14 @@ import { ClinicContextService } from '../shared/clinic-context.service';
 import { addDays, formatLong, formatShort, toApiDate } from '../shared/date-es';
 import { speciesEmoji, speciesLabel } from '../shared/species';
 import { userDisplayName } from '../shared/user-claims';
+import { AdminOverviewComponent } from './admin-overview.component';
 
 interface QuickLink { title: string; description: string; path: string; icon: string; }
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink],
+  imports: [AdminOverviewComponent,RouterLink, MatIconModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -89,8 +91,32 @@ export class DashboardComponent implements OnInit {
 
   time(value: string): string { return value.slice(0, 5); }
 
+    ampm(value: string): string { return Number(value.slice(0, 2)) < 12 ? 'AM' : 'PM'; }
+
+  apptQuery(a: AgendaAppointment): Record<string, string> {
+    return { clinicId: this.clinicId, name: a.petName ?? '', species: a.species ?? '' };
+  }
+
+  get minutesToNext(): number | null {
+    const next = this.nextAppointment;
+    if (!next) return null;
+    const now = new Date();
+    const [h, m] = next.startTime.split(':').map(Number);
+    return Math.max(0, h * 60 + m - (now.getHours() * 60 + now.getMinutes()));
+  }
+
+  get hourBars(): { hour: number; pct: number }[] {
+    const counts = new Map<number, number>();
+    this.todayActive.forEach((a) => {
+      const h = Number(a.startTime.slice(0, 2));
+      counts.set(h, (counts.get(h) ?? 0) + 1);
+    });
+    const max = Math.max(1, ...counts.values());
+    return Array.from({ length: 8 }, (_, i) => ({ hour: 9 + i, pct: Math.round(((counts.get(9 + i) ?? 0) / max) * 100) }));
+  }
+
   statusLabel(status: string): string {
-    return ({ pending: 'Programada', attended: 'Atendida', cancelled: 'Cancelada' } as Record<string, string>)[status.toLowerCase()] ?? status;
+    return ({ pending: 'Pendiente', attended: 'Atendida', cancelled: 'Cancelada' } as Record<string, string>)[status.toLowerCase()] ?? status;
   }
 
   ngOnInit(): void { this.load(); }

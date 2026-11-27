@@ -1,101 +1,161 @@
+@if (isAdministrator && !isVeterinarian) {
+  <app-admin-overview />
+} @else {
 <div class="dash">
   @if (!isVeterinarian && !isAdministrator) {
-    <section class="card notice">
-      <h1>Sin módulos Web asignados</h1>
-      <p>Este panel web es para veterinarios y administradores de clínica. Como propietario, consulta a tus mascotas desde la aplicación VetPax Mobile.</p>
-    </section>
+  <section class="card notice">
+    <h1>Sin módulos Web asignados</h1>
+    <p>Este panel web es para veterinarios y administradores de clínica. Como propietario, consulta a tus mascotas desde
+      la aplicación VetPax Mobile.</p>
+  </section>
   } @else {
-    <section class="card hero">
-      <div class="hero-copy">
-        <span class="chip">{{ todayLabel }}</span>
-        <h1>{{ greeting }}</h1>
-        @if (isVeterinarian) {
-          <p>Este es el resumen de tu clínica para hoy. Tienes {{ todayPending.length }} cita(s) pendiente(s).</p>
-        } @else {
-          <p>Administra la información, los horarios y los profesionales de tu clínica desde un mismo espacio.</p>
-        }
-      </div>
-      <div class="hero-actions">
-        @if (isVeterinarian) {
-          <a class="btn primary" routerLink="/patients">Registrar atención</a>
-          <a class="btn soft" routerLink="/agenda">Ver agenda</a>
-        } @else {
-          <a class="btn primary" routerLink="/clinic">Gestionar clínica</a>
-        }
-      </div>
-    </section>
-
-    @if (error) { <p class="alert" role="alert">{{ error }}</p> }
-    @if (loading) { <p class="muted" role="status">Cargando resumen…</p> }
-
-    <section class="stats" aria-label="Resumen">
+  <section class="card hero">
+    <div class="hero-copy">
+      <span class="chip"><mat-icon aria-hidden="true">wb_sunny</mat-icon>Consulta especializada</span>
+      <span class="date-label">{{ todayLabel }}</span>
+      <h1>{{ greeting }}</h1>
       @if (isVeterinarian) {
-        <article class="stat"><span class="label">Citas de hoy</span><strong>{{ todayActive.length }}</strong><small>{{ todayPending.length }} pendientes</small></article>
-        <article class="stat"><span class="label">Próxima cita</span>
-          @if (nextAppointment; as next) { <strong>{{ time(next.startTime) }}</strong><small>{{ next.petName || 'Mascota' }}</small> }
-          @else { <strong>—</strong><small>Sin más citas hoy</small> }
-        </article>
-        <article class="stat"><span class="label">Pacientes registrados</span><strong>{{ patients.length }}</strong><small>En {{ clinicName || 'tu clínica' }}</small></article>
-        <article class="stat"><span class="label">Atenciones hoy</span><strong>{{ todayAttended }}</strong>
-          <div class="bar" role="progressbar" [attr.aria-valuenow]="progress" aria-valuemin="0" aria-valuemax="100"><i [style.width.%]="progress"></i></div>
-          <small>{{ progress }}% de la jornada</small></article>
+      <p>Este es el resumen de tu clínica para hoy. Tienes {{ todayPending.length }} paciente(s) con cita pendiente.</p>
       } @else {
-        <article class="stat"><span class="label">Clínicas</span><strong>{{ clinicCount }}</strong><small>Disponibles</small></article>
-        <article class="stat"><span class="label">Veterinarios asignados</span><strong>{{ vetCount }}</strong><small>En {{ clinicName || 'tu clínica' }}</small></article>
+      <p>Administra la información, los horarios y los profesionales de tu clínica desde un mismo espacio.</p>
       }
-    </section>
+    </div>
+    <div class="hero-actions">
+      @if (isVeterinarian) {
+      <a class="btn soft" routerLink="/agenda/new"><mat-icon aria-hidden="true">event_available</mat-icon>+ Nueva Cita</a>
+      <a class="btn primary" routerLink="/patients"><mat-icon aria-hidden="true">edit_note</mat-icon>Registrar
+        atención</a>
+      } @else {
+      <a class="btn primary" routerLink="/clinic">Gestionar clínica</a>
+      }
+    </div>
+  </section>
 
+  @if (error) { <p class="alert" role="alert">{{ error }}</p> }
+  @if (loading) { <p class="muted" role="status">Cargando resumen…</p> }
+
+  <section class="stats" aria-label="Resumen">
     @if (isVeterinarian) {
-      <div class="columns">
-        <section class="card">
-          <header class="card-head">
-            <div><h2>Próximas citas</h2><p class="muted">Horarios y estado de cada cita.</p></div>
-            <div class="toggle" role="group" aria-label="Día">
-              <button type="button" [class.on]="listDay === 'today'" (click)="listDay = 'today'">Hoy</button>
-              <button type="button" [class.on]="listDay === 'tomorrow'" (click)="listDay = 'tomorrow'">Mañana</button>
-            </div>
-            <a class="link" routerLink="/agenda">Ver agenda →</a>
-          </header>
-          @for (a of listItems; track a.appointmentId) {
-            <article class="appt">
-              <div class="time">{{ time(a.startTime) }}</div>
-              <div class="appt-body">
-                <strong>{{ a.petName || 'Mascota' }}</strong>
-                <span class="muted">{{ speciesLabel(a.species) }} · {{ a.reason }}</span>
-              </div>
-              <span [class]="'status ' + a.status.toLowerCase()">{{ statusLabel(a.status) }}</span>
-            </article>
-          } @empty {
-            <p class="empty">No hay citas programadas para {{ listDay === 'today' ? 'hoy' : 'mañana' }}.</p>
-          }
-        </section>
-
-        <section class="card">
-          <header class="card-head"><div><h2>Atenciones recientes</h2><p class="muted">Pacientes con su última atención.</p></div></header>
-          @for (p of recentPatients; track p.petId) {
-            <article class="patient">
-              <span class="pet-avatar" aria-hidden="true">{{ speciesEmoji(p.species) }}</span>
-              <div class="appt-body">
-                <strong>{{ p.name || 'Sin nombre' }}</strong>
-                <span class="muted">{{ speciesLabel(p.species) }} · {{ p.lastAttentionDate ? formatShort(p.lastAttentionDate) : 'Sin atenciones' }}</span>
-              </div>
-              <a class="link" [routerLink]="['/patients', p.petId]" [queryParams]="patientQuery(p)">Ver paciente</a>
-            </article>
-          } @empty {
-            <p class="empty">Esta clínica aún no tiene pacientes vinculados.</p>
-          }
-        </section>
+    <article class="stat">
+      <div class="stat-top"><span class="stat-icon blue"><mat-icon
+            aria-hidden="true">calendar_today</mat-icon></span><span class="pill mint">{{ todayPending.length }}
+          pendientes</span></div>
+      <span class="label">Citas de hoy</span>
+      <strong>{{ todayActive.length }} <small>pacientes</small></strong>
+    </article>
+    <article class="stat">
+      <div class="stat-top"><span class="stat-icon blue"><mat-icon aria-hidden="true">schedule</mat-icon></span>
+        @if (minutesToNext !== null) { <span class="pill blue">Próxima en {{ minutesToNext }} min</span> }
       </div>
+      <span class="label">Próxima cita</span>
+      @if (nextAppointment; as next) { <strong>{{ time(next.startTime) }} <small>{{ next.petName || 'Mascota'
+          }}</small></strong> }
+      @else { <strong>— <small>Sin más citas hoy</small></strong> }
+    </article>
+    <article class="stat">
+      <div class="stat-top"><span class="stat-icon orange"><mat-icon aria-hidden="true">pets</mat-icon></span><span
+          class="pill gray">Activos</span></div>
+      <span class="label">Pacientes registrados</span>
+      <strong>{{ patients.length }} <small>mascotas</small></strong>
+    </article>
+    <article class="stat">
+      <div class="stat-top"><span class="stat-icon blue"><mat-icon aria-hidden="true">task_alt</mat-icon></span><span
+          class="pill mint">{{ progress }}% de la jornada</span></div>
+      <span class="label">Atenciones hoy</span>
+      <strong>{{ todayAttended }} <small>completadas</small></strong>
+      <div class="bar" role="progressbar" [attr.aria-valuenow]="progress" aria-valuemin="0" aria-valuemax="100"><i
+          [style.width.%]="progress"></i></div>
+    </article>
+    } @else {
+    <article class="stat"><span class="label">Clínicas</span><strong>{{ clinicCount
+        }}</strong><small>Disponibles</small></article>
+    <article class="stat"><span class="label">Veterinarios asignados</span><strong>{{ vetCount }}</strong><small>En {{
+        clinicName || 'tu clínica' }}</small></article>
     }
+  </section>
 
-    <section class="quick" aria-label="Accesos rápidos">
-      @if (isVeterinarian) {
-        @for (q of quickLinks; track q.path) {
-          <a class="card quick-card" [routerLink]="q.path"><span class="q-icon" aria-hidden="true">{{ q.icon }}</span><div><strong>{{ q.title }}</strong><span class="muted">{{ q.description }}</span></div></a>
-        }
-      } @else {
-        <a class="card quick-card" routerLink="/clinic"><span class="q-icon" aria-hidden="true">🏥</span><div><strong>Clínica</strong><span class="muted">Perfil, horarios y veterinarios.</span></div></a>
+  @if (isVeterinarian) {
+  <div class="columns">
+    <section class="card">
+      <header class="card-head">
+        <span class="head-icon"><mat-icon aria-hidden="true">event_note</mat-icon></span>
+        <div>
+          <h2>Próximas citas</h2>
+          <p class="muted">Horarios y estados de llegada en tiempo real</p>
+        </div>
+        <div class="toggle" role="group" aria-label="Día">
+          <button type="button" [class.on]="listDay === 'today'" (click)="listDay = 'today'">Hoy</button>
+          <button type="button" [class.on]="listDay === 'tomorrow'" (click)="listDay = 'tomorrow'">Mañana</button>
+        </div>
+        <a class="link" routerLink="/agenda">Ver agenda →</a>
+      </header>
+      @for (a of listItems; track a.appointmentId) {
+      <article class="appt">
+        <div class="time">{{ time(a.startTime) }}<small>{{ ampm(a.startTime) }}</small></div>
+        <div class="appt-body">
+          <strong>{{ a.petName || 'Mascota' }} <span class="species">{{ speciesLabel(a.species) }}</span></strong>
+          <span class="muted">{{ a.reason }}</span>
+          <span [class]="'status ' + a.status.toLowerCase()">{{ statusLabel(a.status) }}</span>
+        </div>
+        <div class="appt-actions">
+          <a class="mini" [routerLink]="['/patients', a.petId]" [queryParams]="apptQuery(a)">Ver cita</a>
+          @if (a.status.toLowerCase() === 'pending') {
+          <a class="mini go" [routerLink]="['/patients', a.petId, 'attention']" [queryParams]="apptQuery(a)">▷
+            Iniciar</a>
+          }
+        </div>
+      </article>
+      } @empty {
+      <p class="empty">No hay citas programadas para {{ listDay === 'today' ? 'hoy' : 'mañana' }}.</p>
       }
+      <div class="dist">
+        <span><mat-icon aria-hidden="true">show_chart</mat-icon>Distribución de atenciones clínicas durante el
+          día</span>
+        <div class="bars" aria-hidden="true">
+          @for (b of hourBars; track b.hour) { <i [style.height.%]="b.pct < 12 ? 12 : b.pct"></i> }
+        </div>
+      </div>
     </section>
+
+    <section class="card">
+      <header class="card-head">
+        <span class="head-icon orange"><mat-icon aria-hidden="true">monitor_heart</mat-icon></span>
+        <div>
+          <h2>Pacientes que requieren seguimiento</h2>
+          <p class="muted">Mascotas con su última atención registrada</p>
+        </div>
+      </header>
+      @for (p of recentPatients; track p.petId) {
+      <article class="patient">
+        <div class="patient-head">
+          <span class="pet-avatar" aria-hidden="true">{{ speciesEmoji(p.species) }}</span>
+          <div class="appt-body">
+            <strong>{{ p.name || 'Sin nombre' }}</strong>
+            <span class="muted">{{ speciesLabel(p.species) }}{{ p.breed ? ' • ' + p.breed : '' }}</span>
+          </div>
+        </div>
+        <dl class="kv">
+          <div>
+            <dt>Última visita:</dt>
+            <dd>{{ p.lastAttentionDate ? formatShort(p.lastAttentionDate) : 'Sin atenciones' }}</dd>
+          </div>
+        </dl>
+        <a class="mini block" [routerLink]="['/patients', p.petId]" [queryParams]="patientQuery(p)">Ver paciente ›</a>
+      </article>
+      } @empty {
+      <p class="empty">Esta clínica aún no tiene pacientes vinculados.</p>
+      }
+      <a class="all-btn" routerLink="/patients">Ver todos los pacientes ({{ patients.length }})</a>
+    </section>
+  </div>
+  } @else {
+  <section class="quick" aria-label="Accesos rápidos">
+    <a class="card quick-card" routerLink="/clinic"><span class="head-icon"><mat-icon
+          aria-hidden="true">add_box</mat-icon></span>
+      <div><strong>Clínica</strong><span class="muted">Perfil, horarios y veterinarios.</span></div>
+    </a>
+  </section>
+  }
   }
 </div>
+}
