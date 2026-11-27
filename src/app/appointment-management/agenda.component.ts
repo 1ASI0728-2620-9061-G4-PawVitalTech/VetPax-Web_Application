@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -11,7 +12,9 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { AgendaAppointment, AppointmentDetail, ClinicDirectoryItem } from './appointment.models';
 import { AppointmentService } from './appointment.service';
-import { formatRange, formatShort, fromApiDate, weekdayShort } from '../shared/date-es';
+import { AuthService } from '../auth/auth.service';
+import { userDisplayName, userSub } from '../shared/user-claims';
+import { formatLong, formatRange, formatShort, fromApiDate, weekdayShort } from '../shared/date-es';
 
 export interface AgendaBlock {
   appointment: AgendaAppointment;
@@ -25,6 +28,7 @@ export interface AgendaBlock {
   selector: 'app-agenda',
   standalone: true,
   imports: [
+    RouterLink,
     CommonModule,
     ReactiveFormsModule,
     MatButtonModule,
@@ -40,6 +44,10 @@ export interface AgendaBlock {
 })
 export class AgendaComponent implements OnInit {
   private readonly appointments = inject(AppointmentService);
+  private readonly auth = inject(AuthService);
+  private readonly vetPalette = ['#14b8a6', '#2563eb', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'];
+  private vetMap = new Map<string, { label: string; color: string }>();
+  vetLegend: { id: string; label: string; color: string }[] = [];
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
 
@@ -53,6 +61,12 @@ export class AgendaComponent implements OnInit {
   saving = false;
   errorMessage = '';
   editingSchedule = false;
+  showCancelled = false;
+
+  toggleCancelled(): void {
+    this.showCancelled = !this.showCancelled;
+    this.rebuild();
+  }
 
   readonly rescheduleForm = this.fb.nonNullable.group({
     date: ['', Validators.required],
@@ -64,6 +78,12 @@ export class AgendaComponent implements OnInit {
   }
 
   readonly hourHeight = 64;
+  selectedPetName = '';
+
+  longDate(value: string): string {
+    const d = fromApiDate(value);
+    return `${formatLong(d)} de ${d.getFullYear()}`;
+  }
   view: 'calendar' | 'list' = 'calendar';
   columns: AgendaBlock[][] = [];
   hours: number[] = [];
@@ -88,7 +108,31 @@ export class AgendaComponent implements OnInit {
     return h * 60 + (m || 0);
   }
 
+  vetColor(id: string): string {
+    return this.vetMap.get(id)?.color ?? '#64748b';
+  }
+
+  vetName(id: string): string {
+    return this.vetMap.get(id)?.label ?? `Veterinario ${id.slice(0, 4)}`;
+  }
+
+  private buildVetColors(): void {
+    const ids = [...new Set(this.agenda.map((a) => a.veterinarianId))].sort();
+    const me = userSub(this.auth.accessToken);
+    this.vetMap = new Map(
+      ids.map((id, i) => [
+        id,
+        {
+          label: me && id === me ? userDisplayName(this.auth.accessToken) || 'Tú' : `Veterinario ${i + 1}`,
+          color: this.vetPalette[i % this.vetPalette.length],
+        },
+      ]),
+    );
+    this.vetLegend = ids.map((id) => ({ id, ...this.vetMap.get(id)! }));
+  }
+
   private rebuild(): void {
+    this.buildVetColors();
     const starts = this.agenda.map((a) => Math.floor(this.minutes(a.startTime) / 60));
     const ends = this.agenda.map((a) => Math.ceil(this.minutes(a.endTime) / 60));
     this.gridStart = Math.min(8, ...starts);
@@ -97,8 +141,28 @@ export class AgendaComponent implements OnInit {
     this.columns = this.weekDays.map((day) => this.layout(day));
   }
 
+  private mergeConsecutive(list: AgendaAppointment[]): AgendaAppointment[] {
+    const merged: AgendaAppointment[] = [];
+    for (const current of list) {
+      const last = merged[merged.length - 1];
+      if (
+        last &&
+        last.petId === current.petId &&
+        last.veterinarianId === current.veterinarianId &&
+        last.status === current.status &&
+        last.reason === current.reason &&
+        last.endTime.slice(0, 5) === current.startTime.slice(0, 5)
+      ) {
+        merged[merged.length - 1] = { ...last, endTime: current.endTime };
+      } else {
+        merged.push({ ...current });
+      }
+    }
+    return merged;
+  }
+
   private layout(day: Date): AgendaBlock[] {
-    const items = this.appointmentsFor(day);
+    const items = this.mergeConsecutive(this.appointmentsFor(day));
     const laneEnds: number[] = [];
     const placed = items.map((appointment) => {
       const start = this.minutes(appointment.startTime);
@@ -156,7 +220,7 @@ export class AgendaComponent implements OnInit {
   appointmentsFor(day: Date): AgendaAppointment[] {
     const date = this.toApiDate(day);
     return this.agenda
-      .filter((appointment) => appointment.date === date)
+      .filter((appointment) => appointment.date === date && (this.showCancelled || appointment.status.toLowerCase() !== 'cancelled'))
       .sort((left, right) => left.startTime.localeCompare(right.startTime));
   }
 
@@ -166,6 +230,7 @@ export class AgendaComponent implements OnInit {
     this.appointments.detail(appointmentId).subscribe({
       next: (appointment) => {
         this.selectedAppointment = appointment;
+        this.selectedPetName = this.agenda.find((a) => a.appointmentId === appointment.appointmentId)?.petName ?? '';
         this.rescheduleForm.setValue({
           date: appointment.date,
           startTime: appointment.startTime.slice(0, 5),
