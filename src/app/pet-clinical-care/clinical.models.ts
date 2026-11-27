@@ -21,6 +21,12 @@ export interface Patient {
   breed?: string;
   sex?: string;
   birthDate?: string;
+  ownerId?: string;
+  tutorName?: string | null;
+  microchipNumber?: string | null;
+  insuranceProvider?: string | null;
+  policyNumber?: string | null;
+  photoUrl?: string | null;
 }
 
 export interface ClinicPatientsResponse {
@@ -79,3 +85,14 @@ export interface ClinicalRecordHistory {
 
 export const patientId = (patient: Patient): string => patient.petId;
 export const clinicId = (clinic: ClinicItem): string => clinic.clinicId || clinic.id || '';
+
+export interface PatientDetailInfo {
+  petId: string;
+  name: string;
+  species: string;
+  birthDate: string;
+  breed: string | null;
+  sex: string | null;
+  registeredAt: string;
+  lastAttentionDate: string | null;
+}
