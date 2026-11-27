@@ -23,6 +23,10 @@ export class ClinicService {
     return this.http.get<ClinicProfile>(`${this.baseUrl}/${clinicId}`);
   }
 
+  create(profile: UpdateClinicProfile): Observable<unknown> {
+    return this.http.post<unknown>(this.baseUrl, profile);
+  }
+
   update(clinicId: string, profile: UpdateClinicProfile): Observable<ClinicProfile> {
     return this.http.put<ClinicProfile>(`${this.baseUrl}/${clinicId}`, profile);
   }
