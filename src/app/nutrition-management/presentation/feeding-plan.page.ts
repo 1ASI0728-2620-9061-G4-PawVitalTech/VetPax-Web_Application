@@ -78,7 +78,7 @@ import { NutritionApiService } from '../infrastructure/nutrition-api.service';
           <p>{{ patient()?.species ? label(patient()?.species) : 'Plan alimentario' }}</p>
         </div>
         <div class="fp-actions">
-          <a class="btn soft" routerLink="/agenda"><mat-icon>event_available</mat-icon>Agendar Cita</a>
+          <a class="btn soft" [routerLink]="['/patients', petId(), 'schedule']" [queryParams]="tabQuery()"><mat-icon>event_available</mat-icon>Agendar Cita</a>
           @if (petId()) {
             <a class="btn teal" [routerLink]="['/patients', petId(), 'attention']" [queryParams]="{ clinicId: clinicId(), name: petName() }"><mat-icon>add_circle_outline</mat-icon>Registrar atención</a>
           }
@@ -89,6 +89,7 @@ import { NutritionApiService } from '../infrastructure/nutrition-api.service';
         <a [routerLink]="['/patients', petId()]" [queryParams]="tabQuery()"><mat-icon>grid_view</mat-icon>Resumen</a>
         <a [routerLink]="['/patients', petId()]" [queryParams]="tabQuery('history')"><mat-icon>assignment</mat-icon>Historial clínico</a>
         <a [routerLink]="['/patients', petId()]" [queryParams]="tabQuery('evolution')"><mat-icon>trending_up</mat-icon>Evolución</a>
+ <a [routerLink]="['/medication/patients', petId()]" [queryParams]="{ clinicId: clinicId() }"><mat-icon>medication</mat-icon>Medicación</a>
         <a class="on" [routerLink]="['/nutrition/patients', petId()]" [queryParams]="{ clinicId: clinicId() }"><mat-icon>restaurant</mat-icon>Plan alimentario</a>
       </nav>
 
