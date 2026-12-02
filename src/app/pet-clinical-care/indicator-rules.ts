@@ -24,25 +24,31 @@ export const INDICATOR_RULES: IndicatorRule[] = [
     key: 'weight', label: 'Peso', base: 'kg', speciesAware: true,
     convert: { kg: (v) => v, g: (v) => v * 1000, lb: (v) => v * 2.2046 },
     limits: {
-      dog: { hard: [0.2, 100], usual: [1, 70] },
-      cat: { hard: [0.05, 12], usual: [1, 8] },
-      other: { hard: [0.005, 120] },
+      // Perro: de un cachorro recién nacido de raza toy a gigantes (mastín/San Bernardo 77–91 kg; récord 144 kg).
+      // Gato: rara vez pasa de 10 kg; récords cerca de 20 kg. «Otra» incluye conejos, aves, caballos, vacas, etc.
+      dog: { hard: [0.1, 150], usual: [1, 80] },
+      cat: { hard: [0.05, 20], usual: [1, 8] },
+      other: { hard: [0.005, 1500] },
     },
   },
   {
     key: 'temperature', label: 'Temperatura', base: '°C', speciesAware: true,
     convert: { '°C': (v) => v, '°F': (v) => v * 1.8 + 32 },
     limits: {
-      dog: { hard: [30, 45], usual: [37.5, 39.5] },
-      cat: { hard: [30, 45], usual: [37.5, 39.5] },
-      other: { hard: [30, 45] },
+      // Rangos normales (Merck Vet Manual): perro 37.5–39.2, gato 38.1–39.2, conejo 38.6–40.1, aves hasta ~43 °C.
+      // El límite duro es amplio a propósito: un paciente en shock o anestesia puede estar en hipotermia grave,
+      // y un golpe de calor puede superar los 42 °C. Fuera del rango habitual solo se avisa.
+      dog: { hard: [20, 45], usual: [37.5, 39.5] },
+      cat: { hard: [20, 45], usual: [37.8, 39.5] },
+      other: { hard: [20, 46], usual: [36, 43] },
     },
   },
   {
     key: 'heartRate', label: 'Frecuencia cardíaca', base: 'lpm', speciesAware: true,
     convert: { lpm: (v) => v },
     limits: {
-      dog: { hard: [20, 300], usual: [60, 180] },
+      // Reposo (ASPCA): perro pequeño 90–120, mediano 70–110, grande 60–90; gato 150–200. Cachorros y gatitos más altos.
+      dog: { hard: [20, 300], usual: [50, 180] },
       cat: { hard: [60, 300], usual: [120, 220] },
       other: { hard: [10, 600] },
     },
@@ -57,9 +63,14 @@ export const INDICATOR_RULES: IndicatorRule[] = [
     },
   },
   {
-    key: 'size', label: 'Talla', base: 'cm',
+    key: 'size', label: 'Talla', base: 'cm', speciesAware: true,
     convert: { cm: (v) => v, m: (v) => v / 100 },
-    limits: same({ hard: [1, 150] }),
+    // Alzada/longitud. Perro: Chihuahua más pequeño ~10 cm; Gran Danés récord 112 cm. Largo nariz-cola hasta ~250 cm en gigantes.
+    limits: {
+      dog: { hard: [5, 250], usual: [15, 110] },
+      cat: { hard: [5, 130], usual: [15, 50] },
+      other: { hard: [1, 600] },
+    },
   },
   {
     key: 'spo2', label: 'Saturación de oxígeno', base: '%',
@@ -67,9 +78,14 @@ export const INDICATOR_RULES: IndicatorRule[] = [
     limits: same({ hard: [50, 100], usual: [90, 100] }),
   },
   {
-    key: 'glucose', label: 'Glucosa', base: 'mg/dL',
+    key: 'glucose', label: 'Glucosa', base: 'mg/dL', speciesAware: true,
     convert: { 'mg/dL': (v) => v, 'mmol/L': (v) => v / 18.016 },
-    limits: same({ hard: [10, 800], usual: [60, 200] }),
+    // Bajo 60 mg/dL ya es hipoglucemia; sobre ~130 mg/dL es alto. Los gatos suben por estrés (hiperglucemia por estrés).
+    limits: {
+      dog: { hard: [10, 800], usual: [60, 150] },
+      cat: { hard: [10, 800], usual: [60, 200] },
+      other: { hard: [10, 800], usual: [40, 300] },
+    },
   },
   {
     key: 'bcs', label: 'Condición corporal', base: 'puntos',
