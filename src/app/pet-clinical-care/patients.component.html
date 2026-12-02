@@ -33,7 +33,7 @@
 
   <div class="pl-stats" *ngIf="!loading && !error && selectedClinic">
     <article class="pl-stat">
-      <div><span>Total expedientes</span><strong>{{ patients.length }}</strong><small class="ok">Pacientes
+      <div><span>Total expedientes</span><strong>{{ active.length }}</strong><small class="ok">Pacientes
           vinculados</small></div><i class="ic blue"><mat-icon aria-hidden="true">folder_shared</mat-icon></i>
     </article>
     <article class="pl-stat">
@@ -62,6 +62,7 @@
       <button type="button" [class.on]="period === '7d'" (click)="period = '7d'; pageIndex = 0">Últimos 7 días</button>
       <button type="button" [class.on]="period === '30d'" (click)="period = '30d'; pageIndex = 0">Último mes</button>
       <button type="button" [class.on]="geriatricOnly" (click)="geriatricOnly = !geriatricOnly; pageIndex = 0"><mat-icon aria-hidden="true">elderly</mat-icon>Geriátricos (10+ años)</button>
+      <button type="button" [class.on]="showHidden" (click)="showHidden = !showHidden; pageIndex = 0"><mat-icon aria-hidden="true">{{ showHidden ? 'visibility' : 'visibility_off' }}</mat-icon>{{ showHidden ? 'Volver a ocultarlos' : 'Mostrar ocultos (' + hiddenCount + ')' }}</button>
     </div>
     <div class="pl-view" role="group" aria-label="Vista">
       <span>Vista activa:</span>
@@ -86,13 +87,13 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let patient of paged">
+            <tr *ngFor="let patient of paged" [class.pl-hidden]="isHidden(patient)">
               <td>
                 <span class="pl-pet">
                   @if (patient.photoUrl) { <img class="pl-photo" [src]="patient.photoUrl" alt="" /> }
                   @else { <span class="pl-avatar" aria-hidden="true">{{ speciesEmoji(patient.species) }}</span> }
                   <span>
-                    <strong>{{ patient.name || 'Sin nombre' }}@if (isGeriatric(patient)) { <mat-icon class="pl-geri" title="Geriátrico (10+ años)">elderly</mat-icon> }</strong>
+                    <strong>{{ patient.name || 'Sin nombre' }}@if (isGeriatric(patient)) { <mat-icon class="pl-geri" title="Geriátrico (10+ años)">elderly</mat-icon> }@if (isHidden(patient)) { <span class="pl-off">Oculto</span> }</strong>
                     <small>{{ meta(patient) }}</small>
                   </span>
                 </span>
@@ -103,13 +104,20 @@
               </td>
               <td><span class="pl-tag" [class.cat]="speciesLabel(patient.species) === 'Felino'">{{ speciesLabel(patient.species) }}</span></td>
               <td>{{ patient.lastAttentionDate ? formatShort(patient.lastAttentionDate) : 'Sin atenciones' }}</td>
-              <td class="end"><a *ngIf="patientId(patient)" class="pl-link" [routerLink]="['/patients', patientId(patient)]" [queryParams]="query(patient)">Ver paciente ›</a></td>
+              <td class="end">
+                <a *ngIf="patientId(patient)" class="pl-link" [routerLink]="['/patients', patientId(patient)]" [queryParams]="query(patient)">Ver paciente ›</a>
+                @if (isHidden(patient)) {
+                <button type="button" class="pl-act" (click)="restorePatient(patient)" title="Volver a mostrar en la lista"><mat-icon aria-hidden="true">visibility</mat-icon>Restaurar</button>
+                } @else {
+                <button type="button" class="pl-act" (click)="hidePatient(patient)" title="Ocultar de la lista"><mat-icon aria-hidden="true">visibility_off</mat-icon>Ocultar</button>
+                }
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="pl-grid" *ngIf="view === 'grid'">
-        <article class="pl-pcard" *ngFor="let patient of paged">
+        <article class="pl-pcard" *ngFor="let patient of paged" [class.pl-hidden]="isHidden(patient)">
           @if (patient.photoUrl) { <img class="pl-photo big" [src]="patient.photoUrl" alt="" /> } @else { <span class="pl-avatar big" aria-hidden="true">{{ speciesEmoji(patient.species) }}</span> }
           <strong>{{ patient.name || 'Sin nombre' }}</strong>
           <span class="pl-tag" [class.cat]="speciesLabel(patient.species) === 'Felino'">{{ speciesLabel(patient.species)
@@ -117,6 +125,11 @@
           <small>{{ patient.lastAttentionDate ? formatShort(patient.lastAttentionDate) : 'Sin atenciones' }}</small>
           <a *ngIf="patientId(patient)" class="pl-link" [routerLink]="['/patients', patientId(patient)]"
             [queryParams]="query(patient)">Ver paciente ›</a>
+          @if (isHidden(patient)) {
+          <button type="button" class="pl-act" (click)="restorePatient(patient)"><mat-icon aria-hidden="true">visibility</mat-icon>Restaurar</button>
+          } @else {
+          <button type="button" class="pl-act" (click)="hidePatient(patient)"><mat-icon aria-hidden="true">visibility_off</mat-icon>Ocultar</button>
+          }
         </article>
       </div>
       <footer class="pl-pager">
