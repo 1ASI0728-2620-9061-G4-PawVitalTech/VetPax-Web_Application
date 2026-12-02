@@ -9,6 +9,8 @@ import { AvailabilitySlot } from '../appointment-management/appointment.models';
 import { AppointmentService } from '../appointment-management/appointment.service';
 import { AuthService } from '../auth/auth.service';
 import { ClinicService } from '../clinic-management/clinic.service';
+import { dayBreaks, toMinutes } from '../clinic-management/clinic-break';
+import { OpeningHours } from '../clinic-management/clinic.models';
 import { PatientContextService } from '../shared/care/patient-context.service';
 import { ClinicContextService } from '../shared/clinic-context.service';
 import { toApiDate } from '../shared/date-es';
@@ -157,6 +159,7 @@ export class ScheduleComponent implements OnInit {
     patients: Patient[] = [];
     vets: { id: string; label: string }[] = [];
     slots: AvailabilitySlot[] = [];
+    private openingHours: OpeningHours[] = [];
     selected: string[] = [];
     duration = 0;
     timeZone = '';
@@ -221,6 +224,13 @@ export class ScheduleComponent implements OnInit {
     }
 
     private start(): void {
+        this.clinicService.get(this.clinicId).subscribe({
+            next: (c) => {
+                this.openingHours = c.openingHours ?? [];
+                if (this.slots.length) this.loadSlots();
+            },
+            error: () => undefined,
+        });
         if (!this.petId) {
             this.clinical.patients(this.clinicId).subscribe({
                 next: (r) => (this.patients = r.patients ?? []),
@@ -253,13 +263,25 @@ export class ScheduleComponent implements OnInit {
         this.loadingSlots = true;
         this.appointments.availability(this.clinicId, veterinarianId, date, petId || undefined).pipe(finalize(() => (this.loadingSlots = false))).subscribe({
             next: (r) => {
-                this.slots = r.slots ?? [];
                 this.duration = Number(r.durationMinutes) || 0;
+                this.slots = this.withoutBreak(r.slots ?? [], date);
                 this.timeZone = r.timeZoneId ?? '';
             },
             error: (e: HttpErrorResponse) => {
                 this.slotsError = e.status === 403 ? 'No tienes autorización para consultar esta agenda.' : 'No se pudieron consultar los horarios libres.';
             },
+        });
+    }
+
+    /** Quita los horarios que se cruzan con el refrigerio de la clínica. */
+    private withoutBreak(slots: AvailabilitySlot[], date: string): AvailabilitySlot[] {
+        const [y, m, d] = date.split('-').map(Number);
+        const rests = dayBreaks(this.openingHours, new Date(y, m - 1, d).getDay());
+        if (!rests.length) return slots;
+        return slots.filter((s) => {
+            const a = toMinutes(s.startTime);
+            const b = s.endTime ? toMinutes(s.endTime) : a + (this.duration || 30);
+            return !rests.some((r) => a < toMinutes(r.end) && b > toMinutes(r.start));
         });
     }
 

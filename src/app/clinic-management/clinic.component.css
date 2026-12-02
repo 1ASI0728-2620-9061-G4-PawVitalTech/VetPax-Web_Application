@@ -835,3 +835,36 @@
   font: 600 12px Inter, sans-serif;
   color: #0f9488;
 }
+.cl-break {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.cl-break-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cl-break-toggle input {
+  width: auto !important;
+}
+
+.cl-break input[type='time'] {
+  width: 130px !important;
+  background: #fff !important;
+  border-color: #d5deee !important;
+}
+
+.cl-pill.rest {
+  background: #fff4e0;
+  color: #9a5b00;
+}
