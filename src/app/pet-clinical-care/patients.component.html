@@ -1,33 +1,152 @@
-<section class="clinical-page">
-  <nav class="breadcrumbs"><a routerLink="/dashboard">Inicio</a> / Pacientes</nav>
-  <header class="page-header"><div><p class="eyebrow">VetPax · Atención clínica</p>
-    <h1>Pacientes</h1><p>Consulta los pacientes asociados a una clínica autorizada.</p></div></header>
-  <div class="panel toolbar">
-    <label>Clínica
-      <select [(ngModel)]="selectedClinic" (ngModelChange)="loadPatients()" [disabled]="loadingClinics || !clinics.length">
-        <option value="" disabled>{{ loadingClinics ? 'Cargando clínicas...' : 'Selecciona una clínica' }}</option>
-        <option *ngFor="let clinic of clinics" [value]="clinicId(clinic)">{{ clinic.name || clinicId(clinic) }}</option>
+<section class="pl">
+  <header class="pl-card pl-hero">
+    <div>
+      <h1>Pacientes <span class="pl-badge">Directorio Activo</span></h1>
+      <p>Consulta y realiza el seguimiento clínico integral de los pacientes de tu clínica.</p>
+    </div>
+    <div class="pl-hero-tools">
+      @if (clinics.length > 1) {
+      <select class="pl-select" aria-label="Clínica" [(ngModel)]="selectedClinic"
+        (ngModelChange)="pageIndex = 0; loadPatients()">
+        @for (clinic of clinics; track clinicId(clinic)) {
+        <option [value]="clinicId(clinic)">{{ clinic.name || clinicId(clinic) }}</option>
+        }
       </select>
-    </label>
-    <label>Buscar paciente<input type="search" [(ngModel)]="search" placeholder="Nombre o especie" /></label>
-    <button type="button" class="button secondary" (click)="loadPatients()" [disabled]="loading || !selectedClinic">Actualizar</button>
-  </div>
+      }
+      <label class="pl-search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" [(ngModel)]="search" (ngModelChange)="pageIndex = 0"
+          placeholder="Buscar por nombre o especie" aria-label="Buscar paciente" />
+      </label>
+      <button type="button" class="pl-btn" (click)="loadPatients()" [disabled]="loading || !selectedClinic">
+        <mat-icon aria-hidden="true">refresh</mat-icon>Actualizar
+      </button>
+    </div>
+  </header>
+
   <p class="feedback" role="alert" *ngIf="clinicError">{{ clinicError }}</p>
   <p class="feedback" role="status" *ngIf="loadingClinics">Cargando clínicas...</p>
-  <p class="feedback info" role="status" *ngIf="!loadingClinics && !clinicError && !clinics.length">No hay clínicas registradas en este entorno. El listado de pacientes estará disponible cuando exista una clínica autorizada.</p>
+  <p class="feedback info" role="status" *ngIf="!loadingClinics && !clinicError && !clinics.length">No hay clínicas
+    registradas en este entorno. El listado de pacientes estará disponible cuando exista una clínica autorizada.</p>
   <p class="feedback" role="status" *ngIf="loading">Cargando pacientes...</p>
   <p class="feedback" role="alert" *ngIf="error">{{ error }}</p>
-  <div class="panel list-panel" *ngIf="!loading && !error">
-    <div class="list-header"><strong>Pacientes registrados</strong><span>{{ filtered.length }} resultado(s)</span></div>
-    <div class="table-wrap" *ngIf="filtered.length; else empty">
-      <table><thead><tr><th>Nombre</th><th>Especie</th><th>Última atención</th><th>Acciones</th></tr></thead>
-        <tbody><tr *ngFor="let patient of filtered">
-          <td><strong>{{ patient.name || 'Sin nombre' }}</strong></td>
-          <td>{{ patient.species || 'No informada' }}</td>
-          <td>{{ patient.lastAttentionDate ? (patient.lastAttentionDate | date:'dd/MM/yyyy') : 'Sin atenciones' }}</td>
-          <td><a *ngIf="patientId(patient)" class="button small" [routerLink]="['/patients', patientId(patient)]" [queryParams]="{ clinicId: selectedClinic, name: patient.name, species: patient.species, lastAttentionDate: patient.lastAttentionDate }">Ver paciente</a></td>
-        </tr></tbody></table>
-    </div>
-    <ng-template #empty><p class="empty">{{ !selectedClinic ? 'Selecciona una clínica para consultar sus pacientes.' : (patients.length ? 'Ningún paciente coincide con la búsqueda.' : 'Esta clínica no tiene pacientes vinculados.') }}</p></ng-template>
+
+  <div class="pl-stats" *ngIf="!loading && !error && selectedClinic">
+    <article class="pl-stat">
+      <div><span>Total expedientes</span><strong>{{ patients.length }}</strong><small class="ok">Pacientes
+          vinculados</small></div><i class="ic blue"><mat-icon aria-hidden="true">folder_shared</mat-icon></i>
+    </article>
+    <article class="pl-stat">
+      <div><span>Caninos</span><strong>{{ count('dog') }}</strong><small>{{ percent('dog') }}</small></div><i
+        class="ic blue"><mat-icon aria-hidden="true">pets</mat-icon></i>
+    </article>
+    <article class="pl-stat">
+      <div><span>Felinos</span><strong>{{ count('cat') }}</strong><small>{{ percent('cat') }}</small></div><i
+        class="ic mint"><mat-icon aria-hidden="true">pets</mat-icon></i>
+    </article>
+    <article class="pl-stat">
+      <div><span>Exóticos / otros</span><strong>{{ count('other') }}</strong><small class="warn">{{ percent('other')
+          }}</small></div><i class="ic orange"><mat-icon aria-hidden="true">cruelty_free</mat-icon></i>
+    </article>
   </div>
+
+  <div class="pl-card pl-filters" *ngIf="!loading && !error && selectedClinic">
+    <select class="pl-select" aria-label="Especie" [(ngModel)]="speciesFilter" (ngModelChange)="pageIndex = 0">
+      <option value="all">Especie: Todos</option>
+      <option value="dog">Especie: Canino</option>
+      <option value="cat">Especie: Felino</option>
+      <option value="other">Especie: Otros</option>
+    </select>
+    <div class="pl-chips" role="group" aria-label="Última atención">
+      <button type="button" [class.on]="period === 'all'" (click)="period = 'all'; pageIndex = 0">Todos</button>
+      <button type="button" [class.on]="period === '7d'" (click)="period = '7d'; pageIndex = 0">Últimos 7 días</button>
+      <button type="button" [class.on]="period === '30d'" (click)="period = '30d'; pageIndex = 0">Último mes</button>
+      <button type="button" [class.on]="geriatricOnly" (click)="geriatricOnly = !geriatricOnly; pageIndex = 0"><mat-icon aria-hidden="true">elderly</mat-icon>Geriátricos (10+ años)</button>
+    </div>
+    <div class="pl-view" role="group" aria-label="Vista">
+      <span>Vista activa:</span>
+      <button type="button" [class.on]="view === 'list'" (click)="view = 'list'" aria-label="Vista de lista"><mat-icon
+          aria-hidden="true">view_list</mat-icon></button>
+      <button type="button" [class.on]="view === 'grid'" (click)="view = 'grid'"
+        aria-label="Vista de tarjetas"><mat-icon aria-hidden="true">grid_view</mat-icon></button>
+    </div>
+  </div>
+
+  <div class="pl-card pl-list" *ngIf="!loading && !error">
+    <ng-container *ngIf="filtered.length; else empty">
+      <div class="pl-table-wrap" *ngIf="view === 'list'">
+        <table class="pl-table">
+          <thead>
+            <tr>
+              <th>Mascota / Ficha</th>
+              <th>Tutor legal</th>
+              <th>Especie</th>
+              <th>Última revisión</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let patient of paged">
+              <td>
+                <span class="pl-pet">
+                  @if (patient.photoUrl) { <img class="pl-photo" [src]="patient.photoUrl" alt="" /> }
+                  @else { <span class="pl-avatar" aria-hidden="true">{{ speciesEmoji(patient.species) }}</span> }
+                  <span>
+                    <strong>{{ patient.name || 'Sin nombre' }}@if (isGeriatric(patient)) { <mat-icon class="pl-geri" title="Geriátrico (10+ años)">elderly</mat-icon> }</strong>
+                    <small>{{ meta(patient) }}</small>
+                  </span>
+                </span>
+              </td>
+              <td class="pl-tutor">
+                <strong>{{ patient.tutorName || 'Sin tutor registrado' }}</strong>
+                @if (patient.microchipNumber) { <small>Chip {{ patient.microchipNumber }}</small> }
+              </td>
+              <td><span class="pl-tag" [class.cat]="speciesLabel(patient.species) === 'Felino'">{{ speciesLabel(patient.species) }}</span></td>
+              <td>{{ patient.lastAttentionDate ? formatShort(patient.lastAttentionDate) : 'Sin atenciones' }}</td>
+              <td class="end"><a *ngIf="patientId(patient)" class="pl-link" [routerLink]="['/patients', patientId(patient)]" [queryParams]="query(patient)">Ver paciente ›</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pl-grid" *ngIf="view === 'grid'">
+        <article class="pl-pcard" *ngFor="let patient of paged">
+          @if (patient.photoUrl) { <img class="pl-photo big" [src]="patient.photoUrl" alt="" /> } @else { <span class="pl-avatar big" aria-hidden="true">{{ speciesEmoji(patient.species) }}</span> }
+          <strong>{{ patient.name || 'Sin nombre' }}</strong>
+          <span class="pl-tag" [class.cat]="speciesLabel(patient.species) === 'Felino'">{{ speciesLabel(patient.species)
+            }}</span>
+          <small>{{ patient.lastAttentionDate ? formatShort(patient.lastAttentionDate) : 'Sin atenciones' }}</small>
+          <a *ngIf="patientId(patient)" class="pl-link" [routerLink]="['/patients', patientId(patient)]"
+            [queryParams]="query(patient)">Ver paciente ›</a>
+        </article>
+      </div>
+      <footer class="pl-pager">
+        <span>Mostrando <b>{{ rangeFrom }}</b> a <b>{{ rangeTo }}</b> de <b>{{ filtered.length }}</b> pacientes</span>
+        <div>
+          <button type="button" class="nav" (click)="setPage(currentPage - 1)" [disabled]="currentPage === 0">‹
+            Anterior</button>
+          <button type="button" *ngFor="let n of pageNumbers" [class.on]="n === currentPage" (click)="setPage(n)">{{ n +
+            1 }}</button>
+          <button type="button" class="nav" (click)="setPage(currentPage + 1)"
+            [disabled]="currentPage >= totalPages - 1">Siguiente ›</button>
+        </div>
+      </footer>
+    </ng-container>
+    <ng-template #empty>
+      <p class="empty">{{ !selectedClinic ? 'Selecciona una clínica para consultar sus pacientes.' : (patients.length ?
+        'Ningún paciente coincide con los filtros.' : 'Esta clínica no tiene pacientes vinculados.') }}</p>
+    </ng-template>
+  </div>
+
+  @if (!loading && !error && selectedClinic) {
+    <div class="pl-insights">
+      <article class="pl-card pl-insight">
+        <i class="ic mint"><mat-icon aria-hidden="true">monitor_heart</mat-icon></i>
+        <div><h3>Vigilancia geriátrica</h3><p>{{ geriatricCount }} {{ geriatricCount === 1 ? 'paciente tiene' : 'pacientes tienen' }} 10 años o más y requieren seguimiento preventivo.</p></div>
+      </article>
+      <article class="pl-card pl-insight">
+        <i class="ic orange"><mat-icon aria-hidden="true">event_note</mat-icon></i>
+        <div><h3>Sin atenciones</h3><p>{{ withoutAttention }} {{ withoutAttention === 1 ? 'paciente aún no tiene' : 'pacientes aún no tienen' }} atenciones registradas.</p></div>
+      </article>
+    </div>
+  }
 </section>

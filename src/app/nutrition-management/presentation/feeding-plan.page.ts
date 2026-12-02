@@ -11,6 +11,7 @@ import { formatDate, formatInZone, shortId } from '../../shared/care/care.utils'
 import { ConfirmDialogComponent } from '../../shared/care/confirm-dialog.component';
 import { PatientContextService } from '../../shared/care/patient-context.service';
 import { StatusChipComponent } from '../../shared/care/status-chip.component';
+import { speciesEmoji, speciesLabel } from '../../shared/species';
 import { FeedingPlan } from '../domain/nutrition.models';
 import { NutritionApiService } from '../infrastructure/nutrition-api.service';
 
@@ -19,85 +20,173 @@ import { NutritionApiService } from '../infrastructure/nutrition-api.service';
   selector: 'app-feeding-plan-page',
   standalone: true,
   imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, TranslateModule, StatusChipComponent],
+  styles: [`
+    :host { display: block; }
+    .fp { display: grid; gap: 18px; }
+    .fp h1, .fp h2, .fp h3 { font-family: 'Nunito', 'Inter', sans-serif; color: #12304a; margin: 0; }
+    .fp mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    .fp-back { color: #334155; font-size: 13px; font-weight: 600; text-decoration: none; }
+    .fp-card { background: #fff; border-radius: 22px; padding: 22px 24px; box-shadow: 0 6px 24px rgba(15, 23, 42, .04); }
+    .fp-head { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; background: linear-gradient(100deg, #fff 60%, #e2fbf5); }
+    .fp-avatar { width: 84px; height: 84px; display: grid; place-items: center; border-radius: 50%; background: #d8f8f0; font-size: 42px; border: 3px solid #fff; box-shadow: 0 0 0 2px #bfeee3; }
+    .fp-head-text { flex: 1; min-width: 200px; }
+    .fp-head h1 { font-size: 28px; font-weight: 800; }
+    .fp-head p { margin: 4px 0 0; color: #475569; font-size: 14px; }
+    .fp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 18px; border: 0; border-radius: 12px; font: 700 13px 'Inter', sans-serif; text-decoration: none; cursor: pointer; white-space: nowrap; }
+    .btn.teal { background: #14b8a6; color: #fff; box-shadow: 0 8px 18px #14b8a52e; }
+    .btn.soft { background: #dfe8fc; color: #12304a; }
+    .btn.danger { background: #fde4e4; color: #b42318; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .fp-tabs { display: flex; gap: 6px; padding: 8px; background: #fff; border-radius: 20px; box-shadow: 0 6px 24px rgba(15, 23, 42, .04); overflow-x: auto; }
+    .fp-tabs a { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 16px; border-radius: 14px; color: #334155; font: 600 14px 'Inter', sans-serif; text-decoration: none; white-space: nowrap; }
+    .fp-tabs a.on { background: #14b8a6; color: #fff; box-shadow: 0 8px 16px #14b8a62e; }
+    .title { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .title > div { flex: 1; }
+    .title h2 { font-size: 18px; font-weight: 700; }
+    .title small { display: block; margin-top: 2px; color: #64748b; font-size: 12px; }
+    .ic { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: #d3f5ee; color: #0f766e; flex: 0 0 38px; }
+    .ic.blue { background: #dfe8fc; color: #1d4ed8; }
+    .ic.orange { background: #fdebd0; color: #b45309; }
+    .chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #c9f6ec; color: #0f766e; }
+    .chip.blue { background: #dbe7fb; color: #1d4ed8; }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
+    .facts dt { font-size: 12px; color: #64748b; }
+    .facts dd { margin: 4px 0 0; font-weight: 700; color: #12304a; }
+    .slot { padding: 14px 16px; margin-top: 10px; border-radius: 14px; background: #eef3fd; }
+    .slot-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .slot-top strong { display: inline-flex; align-items: center; gap: 8px; color: #12304a; font-size: 15px; }
+    .slot-time { padding: 3px 10px; border-radius: 8px; background: #fff; color: #1d4ed8; font: 700 12px monospace; }
+    .slot p { margin: 8px 0 0; color: #475569; font-size: 13px; }
+    .slot p b { color: #12304a; }
+    .note { padding: 14px 16px; border-radius: 14px; background: #eef3fd; color: #334155; font-size: 14px; line-height: 1.6; white-space: pre-line; }
+    .rev { display: block; padding: 14px 16px; margin-top: 10px; border-radius: 14px; background: #eef3fd; }
+    .rev summary { cursor: pointer; font-weight: 700; color: #12304a; }
+    .muted { color: #64748b; font-size: 13px; }
+    .empty { text-align: center; padding: 28px 0; color: #64748b; }
+    .empty mat-icon { font-size: 34px !important; width: 34px !important; height: 34px !important; color: #14b8a6; }
+    @media (max-width: 700px) { .facts { grid-template-columns: 1fr; } }
+  `],
   template: `
-    <div class="care-page-head">
-      <div>
-        <div class="care-crumbs"><a routerLink="/nutrition">{{ 'nutrition.title' | translate }}</a> › {{ petName() }}</div>
-        <h2>{{ 'nutrition.plan.title' | translate: { pet: petName() } }}</h2>
-      </div>
-      <div class="care-actions">
-        @if (plan(); as p) {
-          @if (p.active) {
-            <a mat-stroked-button [routerLink]="['/nutrition/plans', p.planId, 'edit']" [queryParams]="{ petId: petId(), clinicId: clinicId() }"><mat-icon>edit</mat-icon>{{ 'nutrition.plan.edit' | translate }}</a>
-            <button mat-stroked-button color="warn" type="button" [disabled]="busy()" (click)="confirmDeactivate()"><mat-icon>pause_circle</mat-icon>{{ 'nutrition.plan.deactivate' | translate }}</button>
+    <div class="fp">
+      <a class="fp-back" routerLink="/patients">← Volver a Pacientes</a>
+
+      <header class="fp-card fp-head">
+        <div class="fp-avatar" aria-hidden="true">{{ emoji(patient()?.species) }}</div>
+        <div class="fp-head-text">
+          <h1>{{ petName() }}</h1>
+          <p>{{ patient()?.species ? label(patient()?.species) : 'Plan alimentario' }}</p>
+        </div>
+        <div class="fp-actions">
+          <a class="btn soft" routerLink="/agenda"><mat-icon>event_available</mat-icon>Agendar Cita</a>
+          @if (petId()) {
+            <a class="btn teal" [routerLink]="['/patients', petId(), 'attention']" [queryParams]="{ clinicId: clinicId(), name: petName() }"><mat-icon>add_circle_outline</mat-icon>Registrar atención</a>
           }
-        }
-        @if (petId() && (noActive() || (plan() && !plan()!.active))) {
-          <a mat-flat-button color="primary" [routerLink]="['/nutrition/patients', petId(), 'new']" [queryParams]="{ clinicId: clinicId() }"><mat-icon>add</mat-icon>{{ 'nutrition.plan.new' | translate }}</a>
-        }
-      </div>
-    </div>
+        </div>
+      </header>
 
-    @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
-    @if (error()) { <div class="care-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div> }
+      <nav class="fp-tabs" aria-label="Secciones del paciente">
+        <a [routerLink]="['/patients', petId()]" [queryParams]="tabQuery()"><mat-icon>grid_view</mat-icon>Resumen</a>
+        <a [routerLink]="['/patients', petId()]" [queryParams]="tabQuery('history')"><mat-icon>assignment</mat-icon>Historial clínico</a>
+        <a [routerLink]="['/patients', petId()]" [queryParams]="tabQuery('evolution')"><mat-icon>trending_up</mat-icon>Evolución</a>
+        <a class="on" [routerLink]="['/nutrition/patients', petId()]" [queryParams]="{ clinicId: clinicId() }"><mat-icon>restaurant</mat-icon>Plan alimentario</a>
+      </nav>
 
-    @if (noActive()) {
-      <div class="care-card care-empty"><mat-icon>restaurant</mat-icon><p>{{ 'nutrition.plan.no-active' | translate }}</p></div>
-    }
+      @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+      @if (error()) { <div class="care-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div> }
 
-    @if (plan(); as p) {
-      @if (!p.active) {
-        <div class="care-card" style="background:#fff7ed"><strong>{{ 'nutrition.plan.inactive-banner' | translate }}</strong></div>
+      @if (noActive()) {
+        <div class="fp-card empty"><mat-icon>restaurant</mat-icon><p>{{ 'nutrition.plan.no-active' | translate }}</p>
+          @if (petId()) {
+            <a class="btn teal" [routerLink]="['/nutrition/patients', petId(), 'new']" [queryParams]="{ clinicId: clinicId() }"><mat-icon>add</mat-icon>{{ 'nutrition.plan.new' | translate }}</a>
+          }
+        </div>
       }
-      <section class="care-card">
-        <div class="care-actions" style="justify-content:space-between">
-          <h3><mat-icon>restaurant</mat-icon>{{ p.foodName }}</h3>
-          <app-status-chip [status]="p.active ? 'active' : 'inactive'" prefix="nutrition.status" />
-        </div>
-        <div class="care-grid">
-          <div class="care-kv"><span>{{ 'nutrition.fields.period' | translate }}</span><strong>{{ fmt(p.startDate) }} → {{ p.endDate ? fmt(p.endDate) : ('care.common.open-ended' | translate) }}</strong></div>
-          <div class="care-kv"><span>{{ 'care.fields.timezone' | translate }}</span><strong>{{ p.timeZoneId }}</strong></div>
-          @if (p.revision) { <div class="care-kv"><span>{{ 'nutrition.fields.revision' | translate }}</span><strong>#{{ p.revision }}</strong></div> }
-          <div class="care-kv"><span>{{ 'nutrition.fields.reminders' | translate }}</span><strong>{{ (p.remindersEnabled ? 'care.common.on' : 'care.common.off') | translate }}</strong></div>
-        </div>
-      </section>
 
-      <section class="care-card">
-        <h3><mat-icon>schedule</mat-icon>{{ 'nutrition.plan.schedules' | translate }}</h3>
-        @for (s of p.schedules; track $index) {
-          <div class="care-slot">
-            <span class="time">{{ s.localTime }}</span>
-            <span style="flex:1">{{ s.quantity }} {{ s.unit }}</span>
-            <span class="care-sub">
-              @for (d of s.daysOfWeek; track d; let last = $last) { {{ 'care.days.' + d | translate }}{{ last ? '' : ', ' }} }
-            </span>
-          </div>
-        } @empty { <p class="care-sub">{{ 'nutrition.plan.no-schedules' | translate }}</p> }
-      </section>
+      @if (plan(); as p) {
+        @if (!p.active) {
+          <div class="fp-card" style="background:#fff7ed"><strong>{{ 'nutrition.plan.inactive-banner' | translate }}</strong></div>
+        }
 
-      <section class="care-card">
-        <h3><mat-icon>notes</mat-icon>{{ 'nutrition.fields.recommendations' | translate }}</h3>
-        <p style="white-space:pre-line;margin:8px 0 0">{{ p.recommendations || '—' }}</p>
-      </section>
-
-      @if (p.revisions.length > 0) {
-        <section class="care-card">
-          <h3><mat-icon>history</mat-icon>{{ 'nutrition.plan.history' | translate }}</h3>
-          <p class="care-hint">{{ 'nutrition.plan.history-hint' | translate }}</p>
-          @for (r of p.revisions; track $index) {
-            <details class="care-slot" style="display:block">
-              <summary style="cursor:pointer;font-weight:600">
-                {{ 'nutrition.fields.revision' | translate }} {{ r.revision ? '#' + r.revision : '' }} · {{ r.foodName }}
-                @if (r.createdAt) { <span class="care-sub"> · {{ 'nutrition.plan.replaced-at' | translate }} {{ fmtZone(r.createdAt, p.timeZoneId) }}</span> }
-              </summary>
-              <p class="care-sub" style="margin:8px 0 4px">{{ fmt(r.startDate) }} → {{ r.endDate ? fmt(r.endDate) : ('care.common.open-ended' | translate) }}</p>
-              @for (s of r.schedules; track $index) { <div>{{ s.localTime }} — {{ s.quantity }} {{ s.unit }}</div> }
-              @if (r.recommendations) { <p style="white-space:pre-line;margin:8px 0 0">{{ r.recommendations }}</p> }
-            </details>
+        <section class="fp-card">
+          <header class="title">
+            <span class="ic"><mat-icon>restaurant</mat-icon></span>
+            <div><h2>Plan actual</h2><small>{{ p.foodName }}</small></div>
+            <app-status-chip [status]="p.active ? 'active' : 'inactive'" prefix="nutrition.status" />
+          </header>
+          <dl class="facts">
+            <div><dt>Alimento</dt><dd>{{ p.foodName }}</dd></div>
+            <div><dt>Frecuencia general</dt><dd>{{ p.schedules.length }} toma(s) diaria(s)</dd></div>
+            <div><dt>{{ 'nutrition.fields.period' | translate }}</dt><dd>{{ fmt(p.startDate) }} → {{ p.endDate ? fmt(p.endDate) : ('care.common.open-ended' | translate) }}</dd></div>
+            <div><dt>{{ 'care.fields.timezone' | translate }}</dt><dd>{{ p.timeZoneId }}</dd></div>
+            @if (p.revision) { <div><dt>{{ 'nutrition.fields.revision' | translate }}</dt><dd>#{{ p.revision }}</dd></div> }
+            <div><dt>{{ 'nutrition.fields.reminders' | translate }}</dt><dd>{{ (p.remindersEnabled ? 'care.common.on' : 'care.common.off') | translate }}</dd></div>
+          </dl>
+          @if (p.active) {
+            <div class="fp-actions" style="margin-top:18px">
+              <a class="btn soft" [routerLink]="['/nutrition/plans', p.planId, 'edit']" [queryParams]="{ petId: petId(), clinicId: clinicId() }"><mat-icon>edit</mat-icon>{{ 'nutrition.plan.edit' | translate }}</a>
+              <button class="btn danger" type="button" [disabled]="busy()" (click)="confirmDeactivate()"><mat-icon>pause_circle</mat-icon>{{ 'nutrition.plan.deactivate' | translate }}</button>
+            </div>
+          } @else if (petId()) {
+            <div class="fp-actions" style="margin-top:18px">
+              <a class="btn teal" [routerLink]="['/nutrition/patients', petId(), 'new']" [queryParams]="{ clinicId: clinicId() }"><mat-icon>add</mat-icon>{{ 'nutrition.plan.new' | translate }}</a>
+            </div>
           }
         </section>
+
+        <section class="fp-card">
+          <header class="title">
+            <span class="ic blue"><mat-icon>schedule</mat-icon></span>
+            <div><h2>Horarios de alimentación</h2><small>Distribución diaria de las tomas y pautas asociadas</small></div>
+            <span class="chip blue">{{ p.schedules.length }} tomas / día</span>
+          </header>
+          @for (s of p.schedules; track $index) {
+            <div class="slot">
+              <div class="slot-top">
+                <strong><mat-icon>{{ slotIcon(s.localTime) }}</mat-icon>{{ slotLabel(s.localTime) }} (Toma {{ $index + 1 }})</strong>
+                <span class="slot-time">{{ s.localTime }} hrs</span>
+              </div>
+              <p><b>Ración:</b> {{ s.quantity }} {{ s.unit }}</p>
+              <p>
+                @for (d of s.daysOfWeek; track d; let last = $last) { {{ 'care.days.' + d | translate }}{{ last ? '' : ', ' }} }
+              </p>
+            </div>
+          } @empty { <p class="muted">{{ 'nutrition.plan.no-schedules' | translate }}</p> }
+        </section>
+
+        <section class="fp-card">
+          <header class="title">
+            <span class="ic orange"><mat-icon>rule</mat-icon></span>
+            <div><h2>{{ 'nutrition.fields.recommendations' | translate }}</h2><small>Pautas veterinarias y restricciones esenciales</small></div>
+          </header>
+          @for (line of recLines(p.recommendations); track $index) {
+            <div class="note" [style.margin-top.px]="$index ? 10 : 0">{{ line }}</div>
+          } @empty {
+            <div class="note">—</div>
+          }
+        </section>
+
+        @if (p.revisions.length > 0) {
+          <section class="fp-card">
+            <header class="title">
+              <span class="ic"><mat-icon>history</mat-icon></span>
+              <div><h2>{{ 'nutrition.plan.history' | translate }}</h2><small>{{ 'nutrition.plan.history-hint' | translate }}</small></div>
+            </header>
+            @for (r of p.revisions; track $index) {
+              <details class="rev">
+                <summary>
+                  {{ 'nutrition.fields.revision' | translate }} {{ r.revision ? '#' + r.revision : '' }} · {{ r.foodName }}
+                  @if (r.createdAt) { <span class="muted"> · {{ 'nutrition.plan.replaced-at' | translate }} {{ fmtZone(r.createdAt, p.timeZoneId) }}</span> }
+                </summary>
+                <p class="muted" style="margin:8px 0 4px">{{ fmt(r.startDate) }} → {{ r.endDate ? fmt(r.endDate) : ('care.common.open-ended' | translate) }}</p>
+                @for (s of r.schedules; track $index) { <div>{{ s.localTime }} — {{ s.quantity }} {{ s.unit }}</div> }
+                @if (r.recommendations) { <p style="white-space:pre-line;margin:8px 0 0">{{ r.recommendations }}</p> }
+              </details>
+            }
+          </section>
+        }
       }
-    }
+    </div>
   `,
 })
 export class FeedingPlanPage implements OnInit {
@@ -117,9 +206,33 @@ export class FeedingPlanPage implements OnInit {
   protected readonly noActive = signal(false);
   protected readonly error = signal('');
 
-  protected readonly petName = () => this.context.patient(this.petId())?.name || shortId(this.petId());
+  protected readonly patient = () => this.context.patient(this.petId());
+  protected readonly petName = () => this.patient()?.name || shortId(this.petId());
+  protected readonly emoji = speciesEmoji;
+  protected readonly label = (s: string | undefined) => speciesLabel(s ?? '');
   protected fmt = (d: string) => formatDate(d);
   protected fmtZone = (iso: string, tz: string) => formatInZone(iso, tz);
+
+  protected tabQuery(tab?: string): Record<string, string> {
+    const p = this.patient();
+    const q: Record<string, string> = { clinicId: this.clinicId(), name: p?.name ?? '', species: p?.species ?? '' };
+    if (tab) q['tab'] = tab;
+    return q;
+  }
+
+  protected recLines(text: string | null | undefined): string[] {
+    return (text ?? '').split(/\r?\n+/).map((l) => l.trim()).filter(Boolean);
+  }
+
+  protected slotIcon(time: string): string {
+    const h = Number(time.slice(0, 2));
+    return h < 12 ? 'wb_sunny' : h < 19 ? 'light_mode' : 'nights_stay';
+  }
+
+  protected slotLabel(time: string): string {
+    const h = Number(time.slice(0, 2));
+    return h < 12 ? 'Mañana' : h < 19 ? 'Tarde / Mediodía' : 'Noche';
+  }
 
   ngOnInit(): void {
     this.load();

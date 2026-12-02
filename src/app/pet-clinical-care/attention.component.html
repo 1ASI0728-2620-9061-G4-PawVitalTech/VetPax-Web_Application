@@ -1,26 +1,90 @@
-<section class="clinical-page">
-  <nav class="breadcrumbs"><a routerLink="/dashboard">Inicio</a> / <a routerLink="/patients">Pacientes</a> / Registrar atención</nav>
-  <header class="page-header"><div><p class="eyebrow">Atención veterinaria · {{ name }}</p><h1>Registrar atención clínica</h1>
-    <p>Completa la información médica del paciente. Usa únicamente datos de una atención real y autorizada.</p></div></header>
-  <form class="panel clinical-form" [formGroup]="form" (ngSubmit)="submit()">
-    <div class="form-grid">
-      <label>Fecha y hora de atención <span>*</span><input type="datetime-local" formControlName="attentionDate" required /></label>
-      <label>ID de cita (opcional)<input formControlName="appointmentId" placeholder="UUID si existe cita asociada" /></label>
+<section class="at">
+  <a class="pd-back" [routerLink]="['/patients', petId]"
+    [queryParams]="{ clinicId: clinicId, name: name, species: species }">← Volver a Pacientes</a>
+
+  <header class="pd-card at-head">
+    <div class="pd-avatar" aria-hidden="true">{{ speciesEmoji(species) }}</div>
+    <div class="pd-head-text">
+      <h1>{{ name }}</h1>
+      <div class="pd-chips">
+        <span class="chip blue">{{ species ? speciesLabel(species) : 'Especie no informada' }}</span>
+        <span class="chip mint">Registrando nueva atención médica</span>
+      </div>
     </div>
-    <label>Motivo de consulta <span>*</span><textarea formControlName="reason" rows="2" placeholder="Motivo de la atención" required></textarea></label>
-    <label>Diagnóstico <span>*</span><textarea formControlName="diagnosis" rows="3" required></textarea></label>
-    <label>Resumen del tratamiento <span>*</span><textarea formControlName="treatmentSummary" rows="3" required></textarea></label>
-    <label>Observaciones<textarea formControlName="observations" rows="3"></textarea></label>
-    <div class="section-title"><h2>Indicadores clínicos</h2><button type="button" class="button secondary small" (click)="addIndicator()">+ Agregar indicador</button></div>
-    <div class="indicator-row" *ngFor="let indicator of indicators.controls; let i = index" [formGroup]="$any(indicator)">
+    <div class="pd-actions">
+      <a class="pd-btn soft" [routerLink]="['/patients', petId, 'schedule']"
+        [queryParams]="{ clinicId: clinicId, name: name, species: species }"><mat-icon
+          aria-hidden="true">event_available</mat-icon>Agendar Cita</a>
+      <span class="pd-btn teal"><mat-icon aria-hidden="true">edit_note</mat-icon>Registrar atención</span>
+    </div>
+  </header>
+
+  <nav class="pd-tabs" aria-label="Secciones del paciente">
+    <a [routerLink]="['/patients', petId]"
+      [queryParams]="{ clinicId: clinicId, name: name, species: species }">Resumen</a>
+    <a [routerLink]="['/patients', petId]"
+      [queryParams]="{ clinicId: clinicId, name: name, species: species, tab: 'history' }">Historial clínico</a>
+    <a [routerLink]="['/patients', petId]"
+      [queryParams]="{ clinicId: clinicId, name: name, species: species, tab: 'evolution' }">Evolución</a>
+    <a [routerLink]="['/nutrition/patients', petId]" [queryParams]="{ clinicId: clinicId }">Plan alimentario</a>
+  </nav>
+
+  <form class="pd-card at-form" [formGroup]="form" (ngSubmit)="submit()">
+    <span class="at-eyebrow">Consulta externa &amp; seguimiento clínico</span>
+    <h2>Registrar atención médica</h2>
+    <p class="at-sub">Registro de evolución ambulatoria y pauta terapéutica para la ficha clínica. Usa únicamente datos
+      de una atención real y autorizada.</p>
+
+    <div class="at-row at-row3">
+      <label>Fecha de atención <b>*</b><input type="date" formControlName="attentionDay" required /></label>
+      <label>Hora <b>*</b><input type="time" formControlName="attentionTime" required /></label>
+      <label>Veterinario responsable<input [value]="vetName || 'Sesión actual'" readonly /></label>
+    </div>
+    <label>Cita asociada (opcional)
+      <select formControlName="appointmentId" (change)="onAppointmentPick()">
+        <option value="">{{ loadingAppointments ? 'Buscando citas…' : 'Sin cita asociada (atención sin agendar)' }}
+        </option>
+        @for (o of appointmentOptions; track o.id) {
+        <option [value]="o.id" [disabled]="o.done">{{ o.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>Motivo de consulta <b>*</b>
+      <textarea formControlName="reason" rows="2" placeholder="Motivo de la atención" required></textarea>
+    </label>
+    <label>Diagnóstico o evaluación clínica <b>*</b>
+      <textarea formControlName="diagnosis" rows="3" required></textarea>
+    </label>
+    <label>Tratamiento o indicaciones <b>*</b>
+      <textarea formControlName="treatmentSummary" rows="3" required></textarea>
+    </label>
+    <label>Observaciones
+      <textarea formControlName="observations" rows="3"></textarea>
+    </label>
+
+    <div class="at-ind-head">
+      <h3>Indicadores clínicos</h3>
+      <button type="button" class="at-add" (click)="addIndicator()"><mat-icon
+          aria-hidden="true">add_circle_outline</mat-icon>Añadir indicador</button>
+    </div>
+    <div class="at-ind" *ngFor="let indicator of indicators.controls; let i = index" [formGroup]="$any(indicator)">
       <label>Indicador<input formControlName="name" placeholder="Ej. Peso" /></label>
       <label>Valor<input type="number" step="any" formControlName="value" /></label>
       <label>Unidad<input formControlName="unit" placeholder="Ej. kg" /></label>
-      <button type="button" class="button danger small" (click)="removeIndicator(i)" [attr.aria-label]="'Quitar indicador ' + (i + 1)">Quitar</button>
+      <button type="button" class="at-remove" (click)="removeIndicator(i)"
+        [attr.aria-label]="'Quitar indicador ' + (i + 1)"><mat-icon
+          aria-hidden="true">delete_outline</mat-icon></button>
     </div>
-    <p class="muted" *ngIf="!indicators.length">No se han añadido indicadores.</p>
+    <p class="at-empty" *ngIf="!indicators.length">No se han añadido indicadores.</p>
+
     <p class="feedback" role="alert" *ngIf="error">{{ error }}</p>
-    <footer class="form-actions"><a class="button secondary" [routerLink]="['/patients', petId]" [queryParams]="{clinicId: clinicId, name: name}">Cancelar</a>
-      <button class="button" type="submit" [disabled]="saving || form.invalid || !clinicId">{{ saving ? 'Guardando...' : 'Guardar atención' }}</button></footer>
+    <footer class="at-actions">
+      <a class="pd-btn soft" [routerLink]="['/patients', petId]"
+        [queryParams]="{ clinicId: clinicId, name: name, species: species }">Cancelar</a>
+      <button class="pd-btn teal" type="submit" [disabled]="saving || form.invalid || !clinicId">
+        <mat-icon aria-hidden="true">check_circle_outline</mat-icon>{{ saving ? 'Guardando...' : 'Guardar atención' }}
+      </button>
+    </footer>
   </form>
 </section>

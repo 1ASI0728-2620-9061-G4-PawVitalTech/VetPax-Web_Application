@@ -1,54 +1,64 @@
 <div class="app-shell" [class.sidebar-collapsed]="collapsed()">
   <aside id="app-sidebar" class="app-sidebar" aria-label="Navegación principal">
     <a class="brand" routerLink="/dashboard" aria-label="VetPax, ir al inicio">
-      <span class="brand-logo" aria-hidden="true">🐾</span>
-      <span class="brand-copy"><strong>VetPax</strong><small>Panel Web</small></span>
-      <span class="brand-badge">WEB</span>
+      <strong>VetPax</strong><span class="brand-badge">Clínica</span>
     </a>
 
-    <div class="nav-caption">ESPACIO DE TRABAJO</div>
     <nav class="app-nav" aria-label="Secciones de VetPax">
-      <a
-        class="nav-item"
-        routerLink="/dashboard"
-        routerLinkActive="active"
-        [routerLinkActiveOptions]="{ exact: true }"
-        title="Inicio"
-      >
+      <a class="nav-item" routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+        title="Inicio">
         <mat-icon class="nav-icon" aria-hidden="true">home</mat-icon><span class="nav-label">Inicio</span>
       </a>
       @for (item of visibleNavigation; track item.path) {
-        <a class="nav-item" [routerLink]="item.path" routerLinkActive="active" [title]="item.label">
-          <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
-          <span class="nav-label">{{ item.label }}</span>
-        </a>
+      <a class="nav-item" [routerLink]="item.path" routerLinkActive="active" [title]="item.label">
+        <mat-icon class="nav-icon" aria-hidden="true">{{ item.icon }}</mat-icon><span class="nav-label">{{ item.label
+          }}</span>
+      </a>
       }
     </nav>
 
     <div class="sidebar-foot">
       <div class="session-card">
-        <span class="session-avatar" aria-hidden="true">{{ roleInitial }}</span>
-        <span class="session-copy"><strong>{{ roleLabel }}</strong><small>Acceso autenticado</small></span>
+        <div class="session-top">
+          <span class="session-avatar" aria-hidden="true">{{ roleInitial }}</span>
+          <span class="session-copy"><strong>{{ userName || roleLabel }}</strong><small>{{ roleLabel }}</small></span>
+        </div>
+        <div class="session-actions">
+          <button type="button" class="foot-btn" title="Ajustes"><mat-icon aria-hidden="true">settings</mat-icon><span
+              class="nav-label">Ajustes</span></button>
+          <button type="button" class="foot-btn logout" (click)="logout()" title="Cerrar sesión"><mat-icon
+              aria-hidden="true">logout</mat-icon><span class="nav-label">Salir</span></button>
+        </div>
       </div>
-      <button type="button" class="logout-button" (click)="logout()" title="Cerrar sesión">
-        <span aria-hidden="true">↪</span><span class="nav-label">Cerrar sesión</span>
-      </button>
     </div>
   </aside>
 
-  <button
-    type="button"
-    class="sidebar-toggle"
-    (click)="toggleSidebar()"
-    [attr.aria-expanded]="!collapsed()"
-    aria-controls="app-sidebar"
-    [attr.aria-label]="collapsed() ? 'Mostrar barra lateral' : 'Apartar barra lateral'"
-    [title]="collapsed() ? 'Mostrar barra lateral' : 'Apartar barra lateral'"
-  >
+  <button type="button" class="sidebar-toggle" (click)="toggleSidebar()" [attr.aria-expanded]="!collapsed()"
+    aria-controls="app-sidebar" [attr.aria-label]="collapsed() ? 'Mostrar barra lateral' : 'Apartar barra lateral'"
+    [title]="collapsed() ? 'Mostrar barra lateral' : 'Apartar barra lateral'">
     <span aria-hidden="true">{{ collapsed() ? '›' : '‹' }}</span>
   </button>
 
   <main class="app-content">
+    <header class="app-topbar">
+      @if (clinicName()) {
+      <span class="clinic-chip"><i aria-hidden="true"></i>{{ clinicName() }} @if (clinicOpen() !== null) { <b
+          [class.closed]="!clinicOpen()">• {{ clinicOpen() ? 'Abierto' : 'Cerrado' }}</b> }</span>
+      }
+      @if (canSearch) {
+      <div class="topbar-search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input #q type="search" placeholder="Buscar paciente o ficha…" aria-label="Buscar paciente"
+          (keydown.enter)="search(q.value)" />
+        <kbd>Ctrl K</kbd>
+      </div>
+      }
+      <div class="topbar-actions">
+        <button type="button" class="urgency-btn"><mat-icon aria-hidden="true">warning_amber</mat-icon>Urgencia</button>
+        <button type="button" class="bell-btn" aria-label="Notificaciones"><mat-icon
+            aria-hidden="true">notifications_none</mat-icon><i class="dot"></i></button>
+      </div>
+    </header>
     <router-outlet />
   </main>
 </div>

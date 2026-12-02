@@ -14,7 +14,7 @@ export interface ClinicDirectoryPage {
 }
 
 export interface OpeningHours {
-  dayOfWeek: number;
+  dayOfWeek: number | string;
   openTime: string;
   closeTime: string;
 }
@@ -26,6 +26,10 @@ export interface ClinicProfile extends ClinicDirectoryItem {
 
 export interface ClinicVeterinarian {
   veterinarianId: string;
+  fullName?: string | null;
+  specialty?: string | null;
+  licenseNumber?: string | null;
+  name?: string | null;
 }
 
 export type UpdateClinicProfile = Pick<

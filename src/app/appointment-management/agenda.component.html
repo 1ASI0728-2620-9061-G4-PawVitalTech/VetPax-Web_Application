@@ -1,187 +1,210 @@
 <main class="content">
-    <header class="topbar">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Clínica de la agenda</mat-label>
-        <mat-select [value]="selectedClinicId" (selectionChange)="selectClinic($event.value)">
-          @for (clinic of clinics; track clinic.clinicId) {
-            <mat-option [value]="clinic.clinicId">{{ clinic.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </header>
-
-    <section class="page-heading">
-      <div>
-        <span>GESTIÓN DE CITAS</span>
-        <h1>Agenda <small>Semana activa</small></h1>
-        <p>{{ weekStart | date: 'd MMMM' }} — {{ weekEnd | date: 'd MMMM, y' }}</p>
-      </div>
-      <div class="week-actions">
-        <button mat-icon-button type="button" aria-label="Semana anterior" (click)="previousWeek()">
-          <mat-icon>chevron_left</mat-icon>
-        </button>
-        <button mat-stroked-button type="button" (click)="today()">Hoy</button>
-        <button mat-icon-button type="button" aria-label="Semana siguiente" (click)="nextWeek()">
-          <mat-icon>chevron_right</mat-icon>
-        </button>
-      </div>
-    </section>
-
-    <section class="legend">
-      <strong>ESTADO:</strong> <span><i class="pending"></i>Programada</span
-      ><span><i class="attended"></i>Atendida</span>
-      <span><i class="cancelled"></i>Cancelada</span>
-    </section>
-
-    @if (loading) {
-      <div class="state">
-        <mat-spinner diameter="44"></mat-spinner>
-        <p>Cargando agenda…</p>
-      </div>
-    } @else if (errorMessage) {
-      <div class="state error">
-        <mat-icon>error_outline</mat-icon>
-        <p>{{ errorMessage }}</p>
-        @if (selectedClinicId) {
-          <button mat-stroked-button (click)="selectClinic(selectedClinicId)">Reintentar</button>
+  <header class="topbar" [hidden]="clinics.length < 2">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Clínica de la agenda</mat-label>
+      <mat-select [value]="selectedClinicId" (selectionChange)="selectClinic($event.value)">
+        @for (clinic of clinics; track clinic.clinicId) {
+        <mat-option [value]="clinic.clinicId">{{ clinic.name }}</mat-option>
         }
-      </div>
-    } @else if (!clinics.length) {
-      <div class="state">
-        <mat-icon>event_busy</mat-icon>
-        <p>No hay clínicas disponibles para consultar.</p>
-      </div>
-    } @else {
-      <section class="calendar" aria-label="Agenda semanal">
-        @for (day of weekDays; track day.getTime()) {
-          <article class="day" [class.today]="isToday(day)">
-            <header>
-              <span>{{ day | date: 'EEE' }}</span
-              ><strong>{{ day | date: 'd' }}</strong>
-              @if (isToday(day)) {
-                <small>HOY</small>
-              }
-            </header>
-            <div class="appointments">
-              @for (appointment of appointmentsFor(day); track appointment.appointmentId) {
-                <button
-                  type="button"
-                  class="appointment"
-                  [ngClass]="statusClass(appointment.status)"
-                  (click)="openDetail(appointment.appointmentId)"
-                >
-                  <span class="appointment-time"
-                    >{{ formatTime(appointment.startTime) }} —
-                    {{ formatTime(appointment.endTime) }}</span
-                  >
-                  <strong>{{ appointment.petName || 'Mascota' }}</strong>
-                  <small>{{ appointment.species || 'Especie no registrada' }}</small>
-                  <p>{{ appointment.reason }}</p>
-                  <span class="status-chip">{{ statusLabel(appointment.status) }}</span>
-                </button>
-              } @empty {
-                <p class="empty-day">Sin citas</p>
-              }
-            </div>
-          </article>
-        }
-      </section>
-    }
-  </main>
+      </mat-select>
+    </mat-form-field>
+  </header>
 
-  @if (detailLoading || selectedAppointment) {
-    <div class="overlay" (click)="closeDetail()">
-      <aside class="detail-panel" (click)="$event.stopPropagation()" aria-label="Detalle de cita">
-        <header>
-          <div>
-            <span>DETALLE DE CITA</span>
-            <h2>{{ selectedAppointment?.petName || 'Cita veterinaria' }}</h2>
-          </div>
-          <button mat-icon-button type="button" (click)="closeDetail()">
-            <mat-icon>close</mat-icon>
-          </button>
-        </header>
-        @if (detailLoading) {
-          <div class="state"><mat-spinner diameter="40"></mat-spinner></div>
-        } @else if (selectedAppointment; as appointment) {
-          <span class="detail-status" [ngClass]="statusClass(appointment.status)">{{
-            statusLabel(appointment.status)
-          }}</span>
-          <dl>
-            <div>
-              <dt><mat-icon>pets</mat-icon>Mascota</dt>
-              <dd>{{ appointment.petId }}</dd>
-            </div>
-            <div>
-              <dt><mat-icon>calendar_today</mat-icon>Fecha</dt>
-              <dd>{{ appointment.date | date: 'fullDate' }}</dd>
-            </div>
-            <div>
-              <dt><mat-icon>schedule</mat-icon>Horario</dt>
-              <dd>
-                {{ formatTime(appointment.startTime) }} — {{ formatTime(appointment.endTime) }}
-              </dd>
-            </div>
-            <div>
-              <dt><mat-icon>medical_services</mat-icon>Motivo</dt>
-              <dd>{{ appointment.reason }}</dd>
-            </div>
-            <div>
-              <dt><mat-icon>person</mat-icon>Veterinario</dt>
-              <dd>{{ appointment.veterinarianId }}</dd>
-            </div>
-          </dl>
-
-          @if (editingSchedule) {
-            <form class="reschedule" [formGroup]="rescheduleForm" (ngSubmit)="saveReschedule()">
-              <h3>Reprogramar cita</h3>
-              <mat-form-field
-                ><mat-label>Nueva fecha</mat-label
-                ><input matInput type="date" formControlName="date"
-              /></mat-form-field>
-              <mat-form-field
-                ><mat-label>Nueva hora</mat-label
-                ><input matInput type="time" formControlName="startTime"
-              /></mat-form-field>
-              <div>
-                <button mat-button type="button" (click)="editingSchedule = false">Volver</button>
-                <button
-                  mat-flat-button
-                  class="primary-action"
-                  type="submit"
-                  [disabled]="rescheduleForm.invalid || saving"
-                >
-                  {{ saving ? 'Guardando…' : 'Confirmar horario' }}
-                </button>
-              </div>
-            </form>
-          } @else if (isPending(appointment.status)) {
-            <div class="detail-actions">
-              <button
-                mat-stroked-button
-                type="button"
-                (click)="cancelAppointment()"
-                [disabled]="saving"
-              >
-                <mat-icon>event_busy</mat-icon>Cancelar cita
-              </button>
-              <button
-                mat-flat-button
-                type="button"
-                class="primary-action"
-                (click)="editingSchedule = true"
-              >
-                <mat-icon>edit_calendar</mat-icon>Reprogramar
-              </button>
-            </div>
-          }
-          @if (!appointment.clinicalAttentionId && isPending(appointment.status)) {
-            <p class="attention-note">
-              <mat-icon>info</mat-icon>La cita podrá marcarse como atendida cuando el flujo clínico
-              genere una atención asociada.
-            </p>
-          }
-        }
-      </aside>
+  <section class="page-heading">
+    <div>
+      <h1>Agenda <small>Semana activa</small></h1>
+      <p>Semana del {{ rangeLabel }}</p>
     </div>
+    <a class="new-appt" routerLink="/agenda/new"><mat-icon>add</mat-icon>Nueva cita</a>
+    <div class="week-actions">
+      <button mat-icon-button type="button" aria-label="Semana anterior" (click)="previousWeek()">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <button mat-stroked-button type="button" (click)="today()">Hoy</button>
+      <button mat-icon-button type="button" aria-label="Semana siguiente" (click)="nextWeek()">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+    <div class="view-switch" role="group" aria-label="Vista de la agenda">
+      <button type="button" [class.on]="view === 'calendar'" (click)="view = 'calendar'">
+        <mat-icon>calendar_view_week</mat-icon>Calendario
+      </button>
+      <button type="button" [class.on]="view === 'list'" (click)="view = 'list'">
+        <mat-icon>view_list</mat-icon>Lista
+      </button>
+    </div>
+  </section>
+
+  <section class="legend">
+    @if (vetLegend.length) {
+    <strong>VETERINARIO:</strong>
+    @for (v of vetLegend; track v.id) {
+    <span [title]="v.id"><i [style.background]="v.color"></i>{{ v.label }}</span>
+    }
+    <span class="legend-sep"></span>
+    }
+    <strong>ESTADO:</strong> <span><i class="pending"></i>Programada</span><span><i class="attended"></i>Atendida</span>
+    <span><i class="cancelled"></i>Cancelada</span>
+    <button type="button" class="cancel-toggle" [class.on]="showCancelled" (click)="toggleCancelled()">
+      <mat-icon>{{ showCancelled ? 'visibility' : 'visibility_off' }}</mat-icon>{{ showCancelled ? 'Ocultar canceladas'
+      : 'Mostrar canceladas' }}
+    </button>
+    <span class="count-chip"><mat-icon>schedule</mat-icon>{{ pendingCount }} consultas programadas</span>
+  </section>
+
+  @if (loading) {
+  <div class="state">
+    <mat-spinner diameter="44"></mat-spinner>
+    <p>Cargando agenda…</p>
+  </div>
+  } @else if (errorMessage) {
+  <div class="state error">
+    <mat-icon>error_outline</mat-icon>
+    <p>{{ errorMessage }}</p>
+    @if (selectedClinicId) {
+    <button mat-stroked-button (click)="selectClinic(selectedClinicId)">Reintentar</button>
+    }
+  </div>
+  } @else if (!clinics.length) {
+  <div class="state">
+    <mat-icon>event_busy</mat-icon>
+    <p>No hay clínicas disponibles para consultar.</p>
+  </div>
+  } @else if (view === 'calendar') {
+  <section class="time-grid" aria-label="Agenda semanal">
+    <div class="tg-head">
+      <div class="tg-corner"><mat-icon>schedule</mat-icon></div>
+      @for (day of weekDays; track day.getTime()) {
+      <div class="tg-day" [class.today]="isToday(day)">
+        <span>{{ weekdayShort(day) }}</span>
+        <strong>{{ day.getDate() }}</strong>
+        @if (isToday(day)) { <small>HOY</small> }
+      </div>
+      }
+    </div>
+    <div class="tg-body" [style.height.px]="bodyHeight">
+      <div class="tg-hours">
+        @for (hour of hours; track hour) {
+        <div class="tg-hour" [style.height.px]="hourHeight">{{ hour < 10 ? '0' + hour : hour }}:00</div>
+            }
+        </div>
+        @for (day of weekDays; track day.getTime(); let i = $index) {
+        <div class="tg-col" [class.today]="isToday(day)" [style.background-size]="'100% ' + hourHeight + 'px'">
+          @for (b of columns[i]; track b.appointment.appointmentId) {
+          <button type="button" class="tg-block" [class.compact]="b.height < 72"
+            [style.--vet]="vetColor(b.appointment.veterinarianId)" [ngClass]="statusClass(b.appointment.status)"
+            [style.top.px]="b.top" [style.height.px]="b.height" [style.left.%]="b.left" [style.width.%]="b.width"
+            (click)="openDetail(b.appointment.appointmentId)">
+            <span class="tg-title"><strong>{{ b.appointment.petName || 'Mascota' }}</strong><em>{{
+                statusLabel(b.appointment.status) }}</em></span>
+            <span class="tg-time">{{ formatTime(b.appointment.startTime) }} - {{ formatTime(b.appointment.endTime)
+              }}</span>
+            <span class="tg-reason">{{ b.appointment.reason }}</span>
+            <span class="tg-vet" [style.color]="vetColor(b.appointment.veterinarianId)"><i
+                [style.background]="vetColor(b.appointment.veterinarianId)"></i>{{ vetName(b.appointment.veterinarianId)
+              }}</span>
+          </button>
+          }
+        </div>
+        }
+      </div>
+  </section>
+  } @else {
+  <section class="list-view" aria-label="Lista de citas">
+    @for (group of listDays; track group.day.getTime()) {
+    <article class="list-day">
+      <h2 [class.today]="isToday(group.day)">{{ dayTitle(group.day) }}</h2>
+      @for (appointment of group.items; track appointment.appointmentId) {
+      <button type="button" class="list-row" (click)="openDetail(appointment.appointmentId)">
+        <span class="lr-time">{{ formatTime(appointment.startTime) }} - {{ formatTime(appointment.endTime) }}</span>
+        <span class="lr-main"><strong>{{ appointment.petName || 'Mascota' }}</strong><small>{{ appointment.species ||
+            'Especie no registrada' }} · {{ appointment.reason }}</small></span>
+        <span class="status-chip" [ngClass]="statusClass(appointment.status)">{{ statusLabel(appointment.status)
+          }}</span>
+      </button>
+      }
+    </article>
+    } @empty {
+    <p class="state-note">No hay citas en esta semana.</p>
+    }
+  </section>
   }
+</main>
+
+@if (detailLoading || selectedAppointment) {
+<div class="overlay" (click)="closeDetail()">
+  <aside class="detail-panel" (click)="$event.stopPropagation()" aria-label="Detalle de cita">
+    <header>
+      <div>
+        <span>DETALLE DE CITA</span>
+        <h2>{{ selectedAppointment?.petName || 'Cita veterinaria' }}</h2>
+      </div>
+      <button mat-icon-button type="button" (click)="closeDetail()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </header>
+    @if (detailLoading) {
+    <div class="state"><mat-spinner diameter="40"></mat-spinner></div>
+    } @else if (selectedAppointment; as appointment) {
+    <span class="detail-status" [ngClass]="statusClass(appointment.status)">{{
+      statusLabel(appointment.status)
+      }}</span>
+    <dl>
+      <div>
+        <dt><mat-icon>pets</mat-icon>Mascota</dt>
+        <dd>{{ selectedPetName || appointment.petId }}</dd>
+      </div>
+      <div>
+        <dt><mat-icon>calendar_today</mat-icon>Fecha</dt>
+        <dd>{{ longDate(appointment.date) }}</dd>
+      </div>
+      <div>
+        <dt><mat-icon>schedule</mat-icon>Horario</dt>
+        <dd>
+          {{ formatTime(appointment.startTime) }} — {{ formatTime(appointment.endTime) }}
+        </dd>
+      </div>
+      <div>
+        <dt><mat-icon>medical_services</mat-icon>Motivo</dt>
+        <dd>{{ appointment.reason }}</dd>
+      </div>
+      <div>
+        <dt><mat-icon>person</mat-icon>Veterinario</dt>
+        <dd>{{ vetName(appointment.veterinarianId) }}</dd>
+      </div>
+    </dl>
+
+    @if (editingSchedule) {
+    <form class="reschedule" [formGroup]="rescheduleForm" (ngSubmit)="saveReschedule()">
+      <h3>Reprogramar cita</h3>
+      <mat-form-field><mat-label>Nueva fecha</mat-label><input matInput type="date"
+          formControlName="date" /></mat-form-field>
+      <mat-form-field><mat-label>Nueva hora</mat-label><input matInput type="time"
+          formControlName="startTime" /></mat-form-field>
+      <div>
+        <button mat-button type="button" (click)="editingSchedule = false">Volver</button>
+        <button mat-flat-button class="primary-action" type="submit" [disabled]="rescheduleForm.invalid || saving">
+          {{ saving ? 'Guardando…' : 'Confirmar horario' }}
+        </button>
+      </div>
+    </form>
+    } @else if (isPending(appointment.status)) {
+    <div class="detail-actions">
+      <button mat-stroked-button type="button" (click)="cancelAppointment()" [disabled]="saving">
+        <mat-icon>event_busy</mat-icon>Cancelar cita
+      </button>
+      <button mat-flat-button type="button" class="primary-action" (click)="editingSchedule = true">
+        <mat-icon>edit_calendar</mat-icon>Reprogramar
+      </button>
+    </div>
+    }
+    @if (!appointment.clinicalAttentionId && isPending(appointment.status)) {
+    <p class="attention-note">
+      <mat-icon>info</mat-icon>La cita podrá marcarse como atendida cuando el flujo clínico
+      genere una atención asociada.
+    </p>
+    }
+    }
+  </aside>
+</div>
+}

@@ -46,7 +46,7 @@
   --color-error-subtle: rgba(239, 68, 68, 0.08);
 
   /* ===== Authenticated workspace ===== */
-  --workspace-background: #F3F7FA;
+  --workspace-background: #F5F8FE;
   --workspace-surface: #FFFFFF;
   --workspace-text: #193149;
   --workspace-muted: #64748B;
@@ -139,3 +139,5 @@ h4 { font-size: 20px; font-weight: 600; line-height: 1.4; color: var(--color-pri
 .mdc-notched-outline__trailing {
   border-color: var(--color-neutral-3) !important;
 }
+
+h1, h2, h3, h4, .font-display { font-family: 'Nunito', 'Inter', sans-serif; }

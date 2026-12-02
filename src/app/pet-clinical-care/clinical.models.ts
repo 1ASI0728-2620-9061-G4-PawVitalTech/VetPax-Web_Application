@@ -21,6 +21,12 @@ export interface Patient {
   breed?: string;
   sex?: string;
   birthDate?: string;
+  ownerId?: string;
+  tutorName?: string | null;
+  microchipNumber?: string | null;
+  insuranceProvider?: string | null;
+  policyNumber?: string | null;
+  photoUrl?: string | null;
 }
 
 export interface ClinicPatientsResponse {
@@ -57,6 +63,36 @@ export interface ClinicalEvolution {
   entries: EvolutionEntry[];
   message?: string | null;
 }
+export interface ClinicalRecordAttention {
+  attentionId: string;
+  clinicId: string;
+  veterinarianId: string;
+  attentionDate: string;
+  reason: string;
+  diagnosis: string;
+  treatmentSummary: string;
+  observations: string;
+  indicators: ClinicalIndicator[];
+}
+
+export interface ClinicalRecordHistory {
+  petId: string;
+  clinicalRecordId: string | null;
+  lastUpdatedAt: string | null;
+  message: string | null;
+  attentions: ClinicalRecordAttention[];
+}
 
 export const patientId = (patient: Patient): string => patient.petId;
 export const clinicId = (clinic: ClinicItem): string => clinic.clinicId || clinic.id || '';
+
+export interface PatientDetailInfo {
+  petId: string;
+  name: string;
+  species: string;
+  birthDate: string;
+  breed: string | null;
+  sex: string | null;
+  registeredAt: string;
+  lastAttentionDate: string | null;
+}

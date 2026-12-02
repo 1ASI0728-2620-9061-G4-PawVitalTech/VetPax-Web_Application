@@ -1,6 +1,10 @@
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { RealtimeService } from '../core/realtime/realtime.service';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,11 +15,23 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { AgendaAppointment, AppointmentDetail, ClinicDirectoryItem } from './appointment.models';
 import { AppointmentService } from './appointment.service';
+import { AuthService } from '../auth/auth.service';
+import { userDisplayName, userSub } from '../shared/user-claims';
+import { formatLong, formatRange, formatShort, fromApiDate, weekdayShort } from '../shared/date-es';
+
+export interface AgendaBlock {
+  appointment: AgendaAppointment;
+  top: number;
+  height: number;
+  left: number;
+  width: number;
+}
 
 @Component({
   selector: 'app-agenda',
   standalone: true,
   imports: [
+    RouterLink,
     CommonModule,
     ReactiveFormsModule,
     MatButtonModule,
@@ -31,8 +47,14 @@ import { AppointmentService } from './appointment.service';
 })
 export class AgendaComponent implements OnInit {
   private readonly appointments = inject(AppointmentService);
+  private readonly auth = inject(AuthService);
+  private readonly vetPalette = ['#14b8a6', '#2563eb', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'];
+  private vetMap = new Map<string, { label: string; color: string }>();
+  vetLegend: { id: string; label: string; color: string }[] = [];
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   clinics: ClinicDirectoryItem[] = [];
   selectedClinicId = '';
@@ -44,6 +66,12 @@ export class AgendaComponent implements OnInit {
   saving = false;
   errorMessage = '';
   editingSchedule = false;
+  showCancelled = false;
+
+  toggleCancelled(): void {
+    this.showCancelled = !this.showCancelled;
+    this.rebuild();
+  }
 
   readonly rescheduleForm = this.fb.nonNullable.group({
     date: ['', Validators.required],
@@ -54,11 +82,123 @@ export class AgendaComponent implements OnInit {
     return Array.from({ length: 7 }, (_, index) => this.addDays(this.weekStart, index));
   }
 
+  readonly hourHeight = 64;
+  selectedPetName = '';
+
+  longDate(value: string): string {
+    const d = fromApiDate(value);
+    return `${formatLong(d)} de ${d.getFullYear()}`;
+  }
+  view: 'calendar' | 'list' = 'calendar';
+  columns: AgendaBlock[][] = [];
+  hours: number[] = [];
+  private gridStart = 8;
+
+  readonly weekdayShort = weekdayShort;
+  readonly formatShort = formatShort;
+
+  get rangeLabel(): string { return formatRange(this.weekStart, this.weekEnd); }
+  get bodyHeight(): number { return this.hours.length * this.hourHeight; }
+  get pendingCount(): number { return this.agenda.filter((a) => this.isPending(a.status)).length; }
+  get listDays(): { day: Date; items: AgendaAppointment[] }[] {
+    return this.weekDays.map((day) => ({ day, items: this.appointmentsFor(day) })).filter((d) => d.items.length);
+  }
+
+  dayTitle(day: Date): string {
+    return new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }).format(day);
+  }
+
+  private minutes(value: string): number {
+    const [h, m] = value.split(':').map(Number);
+    return h * 60 + (m || 0);
+  }
+
+  vetColor(id: string): string {
+    return this.vetMap.get(id)?.color ?? '#64748b';
+  }
+
+  vetName(id: string): string {
+    return this.vetMap.get(id)?.label ?? `Veterinario ${id.slice(0, 4)}`;
+  }
+
+  private buildVetColors(): void {
+    const ids = [...new Set(this.agenda.map((a) => a.veterinarianId))].sort();
+    const me = userSub(this.auth.accessToken);
+    this.vetMap = new Map(
+      ids.map((id, i) => [
+        id,
+        {
+          label: me && id === me ? userDisplayName(this.auth.accessToken) || 'Tú' : `Veterinario ${i + 1}`,
+          color: this.vetPalette[i % this.vetPalette.length],
+        },
+      ]),
+    );
+    this.vetLegend = ids.map((id) => ({ id, ...this.vetMap.get(id)! }));
+  }
+
+  private rebuild(): void {
+    this.buildVetColors();
+    const starts = this.agenda.map((a) => Math.floor(this.minutes(a.startTime) / 60));
+    const ends = this.agenda.map((a) => Math.ceil(this.minutes(a.endTime) / 60));
+    this.gridStart = Math.min(8, ...starts);
+    const gridEnd = Math.max(18, ...ends);
+    this.hours = Array.from({ length: gridEnd - this.gridStart }, (_, i) => this.gridStart + i);
+    this.columns = this.weekDays.map((day) => this.layout(day));
+  }
+
+  private mergeConsecutive(list: AgendaAppointment[]): AgendaAppointment[] {
+    const merged: AgendaAppointment[] = [];
+    for (const current of list) {
+      const last = merged[merged.length - 1];
+      if (
+        last &&
+        last.petId === current.petId &&
+        last.veterinarianId === current.veterinarianId &&
+        last.status === current.status &&
+        last.reason === current.reason &&
+        last.endTime.slice(0, 5) === current.startTime.slice(0, 5)
+      ) {
+        merged[merged.length - 1] = { ...last, endTime: current.endTime };
+      } else {
+        merged.push({ ...current });
+      }
+    }
+    return merged;
+  }
+
+  private layout(day: Date): AgendaBlock[] {
+    const items = this.mergeConsecutive(this.appointmentsFor(day));
+    const laneEnds: number[] = [];
+    const placed = items.map((appointment) => {
+      const start = this.minutes(appointment.startTime);
+      const end = Math.max(this.minutes(appointment.endTime), start + 30);
+      let lane = laneEnds.findIndex((laneEnd) => laneEnd <= start);
+      if (lane === -1) { lane = laneEnds.length; laneEnds.push(end); } else laneEnds[lane] = end;
+      return { appointment, start, end, lane };
+    });
+    const lanes = Math.max(1, laneEnds.length);
+    return placed.map(({ appointment, start, end, lane }) => ({
+      appointment,
+      top: ((start - this.gridStart * 60) / 60) * this.hourHeight,
+      height: Math.max(36, ((end - start) / 60) * this.hourHeight - 4),
+      left: (lane / lanes) * 100,
+      width: 100 / lanes,
+    }));
+  }
+
   get weekEnd(): Date {
     return this.addDays(this.weekStart, 6);
   }
 
   ngOnInit(): void {
+    this.realtime.events$
+      .pipe(
+        filter(event =>
+          event.eventType === 'appointment.updated' ||
+          event.eventType === 'clinical.attention.created'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.loadAgenda(false));
     this.appointments.clinics().subscribe({
       next: (page) => {
         this.clinics = page.items;
@@ -93,7 +233,7 @@ export class AgendaComponent implements OnInit {
   appointmentsFor(day: Date): AgendaAppointment[] {
     const date = this.toApiDate(day);
     return this.agenda
-      .filter((appointment) => appointment.date === date)
+      .filter((appointment) => appointment.date === date && (this.showCancelled || appointment.status.toLowerCase() !== 'cancelled'))
       .sort((left, right) => left.startTime.localeCompare(right.startTime));
   }
 
@@ -103,6 +243,7 @@ export class AgendaComponent implements OnInit {
     this.appointments.detail(appointmentId).subscribe({
       next: (appointment) => {
         this.selectedAppointment = appointment;
+        this.selectedPetName = this.agenda.find((a) => a.appointmentId === appointment.appointmentId)?.petName ?? '';
         this.rescheduleForm.setValue({
           date: appointment.date,
           startTime: appointment.startTime.slice(0, 5),
@@ -208,6 +349,7 @@ export class AgendaComponent implements OnInit {
       .subscribe({
         next: (agenda) => {
           this.agenda = agenda.appointments;
+          this.rebuild();
           this.loading = false;
         },
         error: (error: HttpErrorResponse) => this.handleError(error),
