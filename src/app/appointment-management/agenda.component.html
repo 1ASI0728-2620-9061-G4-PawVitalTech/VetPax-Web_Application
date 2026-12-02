@@ -39,7 +39,8 @@
     @if (vetLegend.length) {
     <strong>VETERINARIO:</strong>
     @for (v of vetLegend; track v.id) {
-    <span [title]="v.id"><i [style.background]="v.color"></i>{{ v.label }}</span>
+    <button type="button" class="vet-chip" [class.off]="hiddenVets.has(v.id)" [title]="hiddenVets.has(v.id) ? 'Mostrar citas de ' + v.label : 'Ocultar citas de ' + v.label"
+      (click)="toggleVet(v.id)"><i [style.background]="v.color"></i>{{ v.label }}</button>
     }
     <span class="legend-sep"></span>
     }
@@ -188,7 +189,7 @@
         </button>
       </div>
     </form>
-    } @else if (isPending(appointment.status)) {
+    } @else if (isPending(appointment.status) && isMine(appointment.veterinarianId)) {
     <div class="detail-actions">
       <button mat-stroked-button type="button" (click)="cancelAppointment()" [disabled]="saving">
         <mat-icon>event_busy</mat-icon>Cancelar cita
@@ -198,7 +199,12 @@
       </button>
     </div>
     }
-    @if (!appointment.clinicalAttentionId && isPending(appointment.status)) {
+    @if (isPending(appointment.status) && !isMine(appointment.veterinarianId)) {
+    <p class="attention-note">
+      <mat-icon>lock</mat-icon>Esta cita es de otro veterinario de la clínica. Puedes verla, pero solo él puede cancelarla o reprogramarla.
+    </p>
+    }
+    @if (!appointment.clinicalAttentionId && isPending(appointment.status) && isMine(appointment.veterinarianId)) {
     <p class="attention-note">
       <mat-icon>info</mat-icon>La cita podrá marcarse como atendida cuando el flujo clínico
       genere una atención asociada.
