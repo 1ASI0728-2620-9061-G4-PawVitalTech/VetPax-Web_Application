@@ -7,6 +7,8 @@ import { DashboardComponent } from './dashboard/dashboard.component';
 import { AgendaComponent } from './appointment-management/agenda.component';
 import { ClinicComponent } from './clinic-management/clinic.component';
 import { AuthenticatedLayoutComponent } from './shared/layout/authenticated-layout.component';
+import { clinicGuard } from './shared/clinic.guard';
+import { NoClinicComponent } from './shared/layout/no-clinic.component';
 import { CareShellComponent } from './shared/care/care-shell.component';
 
 export const routes: Routes = [
@@ -20,25 +22,29 @@ export const routes: Routes = [
     canActivate: [authGuard],
     component: AuthenticatedLayoutComponent,
     children: [
-      { path: 'dashboard', component: DashboardComponent },
-      { path: 'clinic', component: ClinicComponent },
+      { path: 'no-clinic', component: NoClinicComponent },
+      { path: 'dashboard', component: DashboardComponent, canActivate: [clinicGuard] },
+      { path: 'clinic', component: ClinicComponent, canActivate: [clinicGuard] },
       {
         path: 'settings',
         loadComponent: () => import('./account/settings.component').then((m) => m.SettingsComponent),
       },
       {
         path: 'medication',
+        canActivate: [clinicGuard],
         loadChildren: () =>
           import('./medication-treatment/medication.routes').then((m) => m.MEDICATION_ROUTES),
       },
       {
         path: 'nutrition',
+        canActivate: [clinicGuard],
         loadChildren: () =>
           import('./nutrition-management/nutrition.routes').then((m) => m.NUTRITION_ROUTES),
       },
       {
         path: '',
         component: CareShellComponent,
+        canActivate: [clinicGuard],
         children: [
           {
             path: 'agenda/new',
