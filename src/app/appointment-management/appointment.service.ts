@@ -21,13 +21,15 @@ export class AppointmentService {
     return this.http.get<ClinicDirectoryPage>(`${environment.apiBaseUrl}/clinics`, { params });
   }
 
-  agenda(clinicId: string, from: string, to: string): Observable<AppointmentAgenda> {
-    const params = new HttpParams().set('clinicId', clinicId).set('from', from).set('to', to);
+  agenda(clinicId: string, from: string, to: string, veterinarianId?: string): Observable<AppointmentAgenda> {
+    let params = new HttpParams().set('clinicId', clinicId).set('from', from).set('to', to);
+    if (veterinarianId) params = params.set('veterinarianId', veterinarianId);
     return this.http.get<AppointmentAgenda>(`${this.appointmentsUrl}/agenda`, { params });
   }
 
-  availability(clinicId: string, veterinarianId: string, date: string): Observable<AvailabilityResponse> {
-    const params = new HttpParams().set('clinicId', clinicId).set('veterinarianId', veterinarianId).set('date', date);
+  availability(clinicId: string, veterinarianId: string, date: string, petId?: string): Observable<AvailabilityResponse> {
+    let params = new HttpParams().set('clinicId', clinicId).set('veterinarianId', veterinarianId).set('date', date);
+    if (petId) params = params.set('petId', petId);
     return this.http.get<AvailabilityResponse>(`${this.appointmentsUrl}/availability`, { params });
   }
 
