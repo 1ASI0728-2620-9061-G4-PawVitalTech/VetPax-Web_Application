@@ -29,3 +29,13 @@ export function userSub(token: string | null | undefined): string {
     return '';
   }
 }
+
+export function userEmail(token: string | null | undefined): string {
+  if (!token) return '';
+  try {
+    const claims = JSON.parse(decode(token.split('.')[1] ?? '')) as Record<string, unknown>;
+    return typeof claims['email'] === 'string' ? (claims['email'] as string).trim() : '';
+  } catch {
+    return '';
+  }
+}

@@ -14,6 +14,7 @@ const ACCESS_TOKEN_KEY = 'vetpax_web_access_token';
 const EXPIRY_KEY = 'vetpax_web_token_expires_at';
 const OAUTH_STATE_KEY = 'vetpax_web_oauth_state';
 const OAUTH_VERIFIER_KEY = 'vetpax_web_oauth_verifier';
+const RETURN_URL_KEY = 'vetpax_web_return_url';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -56,7 +57,7 @@ export class AuthService {
   }
 
   /** Starts the secure browser login. The user enters their password in Keycloak. */
-  async startLogin(email?: string): Promise<void> {
+  async startLogin(email?: string, kcAction?: string): Promise<void> {
     const state = randomBase64Url(32);
     const verifier = randomBase64Url(32);
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
@@ -73,8 +74,21 @@ export class AuthService {
         state,
         challenge,
         email,
+        kcAction,
       ),
     );
+  }
+
+  /** Opens Keycloak's own screen to change the password or the e-mail, then returns to /settings. */
+  async startAccountAction(action: 'UPDATE_PASSWORD' | 'UPDATE_EMAIL', email?: string): Promise<void> {
+    sessionStorage.setItem(RETURN_URL_KEY, `/settings?action=${action}`);
+    await this.startLogin(email, action);
+  }
+
+  private takeReturnUrl(): string {
+    const url = sessionStorage.getItem(RETURN_URL_KEY);
+    sessionStorage.removeItem(RETURN_URL_KEY);
+    return url && url.startsWith('/') && !url.startsWith('//') ? url : '/dashboard';
   }
 
   /** Exchanges an authorization code for a real Keycloak access token. */
@@ -110,7 +124,7 @@ export class AuthService {
       String(Date.now() + response.expires_in * 1000 - 15000),
     );
 
-  await this.ngZone.run(() => this.router.navigateByUrl('/dashboard', { replaceUrl: true }));
+    await this.ngZone.run(() => this.router.navigateByUrl(this.takeReturnUrl(), { replaceUrl: true }));
   }
 
   /** Public backend registration endpoint (creates a pet-owner account). */
@@ -139,6 +153,7 @@ export function buildKeycloakAuthorizationUrl(
   state: string,
   challenge: string,
   email?: string,
+  kcAction?: string,
 ): string {
   const params = new URLSearchParams({
     client_id: clientId,
@@ -151,6 +166,7 @@ export function buildKeycloakAuthorizationUrl(
     prompt: 'login',
   });
   if (email) params.set('login_hint', email.trim());
+  if (kcAction) params.set('kc_action', kcAction);
   return `${realmUrl}/auth?${params.toString()}`;
 }
 

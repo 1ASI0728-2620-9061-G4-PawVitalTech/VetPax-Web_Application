@@ -25,6 +25,8 @@ export class AuthCallbackComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const params = this.route.snapshot.queryParamMap;
+    const accountStatus = params.get('kc_action_status');
+    if (accountStatus) sessionStorage.setItem('vetpax_web_account_status', accountStatus);
     const reason = params.get('error_description') || params.get('error');
     if (reason) {
       this.errorMessage = 'No se pudo completar la autenticación. Intenta nuevamente.';
