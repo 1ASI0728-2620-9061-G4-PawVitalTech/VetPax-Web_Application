@@ -23,6 +23,10 @@ export const routes: Routes = [
       { path: 'dashboard', component: DashboardComponent },
       { path: 'clinic', component: ClinicComponent },
       {
+        path: 'settings',
+        loadComponent: () => import('./account/settings.component').then((m) => m.SettingsComponent),
+      },
+      {
         path: 'medication',
         loadChildren: () =>
           import('./medication-treatment/medication.routes').then((m) => m.MEDICATION_ROUTES),
