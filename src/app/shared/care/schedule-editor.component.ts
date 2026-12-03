@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
 import { DAYS_OF_WEEK, DayOfWeek, ScheduleDraft } from './care.models';
 
@@ -39,11 +40,11 @@ export function buildScheduleArray(drafts: ScheduleDraft[] = []): FormArray<Sche
 @Component({
   selector: 'app-schedule-editor',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule, TranslateModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, TranslateModule],
   template: `
     @for (group of schedules.controls; track group; let i = $index) {
       <div class="care-schedule" [formGroup]="group">
-        <mat-form-field subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'care.schedule.time' | translate }}</mat-label>
           <input matInput type="time" formControlName="localTime" />
         </mat-form-field>
@@ -61,22 +62,31 @@ export function buildScheduleArray(drafts: ScheduleDraft[] = []): FormArray<Sche
           }
         </div>
 
-        <mat-form-field subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ quantityLabel | translate }}</mat-label>
           <input matInput type="number" min="0" step="any" formControlName="quantity" />
         </mat-form-field>
 
-        <mat-form-field subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'care.schedule.unit' | translate }}</mat-label>
-          <input matInput formControlName="unit" [placeholder]="unitPlaceholder" />
+          @if (units) {
+            <mat-select formControlName="unit">
+              @for (u of units; track u) { <mat-option [value]="u">{{ u }}</mat-option> }
+            </mat-select>
+          } @else {
+            <input matInput formControlName="unit" [placeholder]="unitPlaceholder" />
+          }
         </mat-form-field>
 
         <button mat-icon-button type="button" (click)="remove(i)" [disabled]="schedules.length === 1" [attr.aria-label]="'care.schedule.remove' | translate">
           <mat-icon>delete_outline</mat-icon>
         </button>
+        @if (doseCheck && doseError(group); as msg) {
+          <div class="care-hint" style="grid-column:1/-1;color:var(--color-error);margin:0;font-weight:600">{{ msg }}</div>
+        }
       </div>
     }
-    <button mat-stroked-button type="button" (click)="add()"><mat-icon>add</mat-icon>{{ 'care.schedule.add' | translate }}</button>
+    <button mat-stroked-button type="button" (click)="add()" [disabled]="schedules.length >= maxRows"><mat-icon>add</mat-icon>{{ 'care.schedule.add' | translate }}</button>
   `,
 })
 export class ScheduleEditorComponent {
@@ -84,6 +94,17 @@ export class ScheduleEditorComponent {
   /** i18n key for the quantity field ("Dosis" in medication, "Cantidad" in feeding). */
   @Input() quantityLabel = 'care.schedule.quantity';
   @Input() unitPlaceholder = '';
+  /** Si se indica, la unidad se elige de esta lista en vez de escribirse. */
+  @Input() units: readonly string[] | null = null;
+  /** Si se indica, valida la dosis por unidad y muestra el error en la fila. */
+  @Input() doseCheck: ((unit: string, amount: number | null) => string) | null = null;
+  @Input() maxRows = 24;
+
+  protected doseError(group: ScheduleGroup): string {
+    const { unit, quantity } = group.getRawValue();
+    if (!this.doseCheck || quantity === null || !unit) return '';
+    return this.doseCheck(unit, quantity);
+  }
   protected readonly days = DAYS_OF_WEEK;
 
   protected isOn(group: ScheduleGroup, day: DayOfWeek): boolean {

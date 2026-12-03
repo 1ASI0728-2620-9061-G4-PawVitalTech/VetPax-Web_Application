@@ -12,15 +12,16 @@ import { PatientSummary } from '../shared/care/care.models';
 import { ClinicContextService } from '../shared/clinic-context.service';
 import { addDays, formatLong, formatShort, toApiDate } from '../shared/date-es';
 import { speciesEmoji, speciesLabel } from '../shared/species';
-import { userDisplayName } from '../shared/user-claims';
+import { userDisplayName, userSub } from '../shared/user-claims';
 import { AdminOverviewComponent } from './admin-overview.component';
 
+interface ListAppointment extends AgendaAppointment { slots: number; }
 interface QuickLink { title: string; description: string; path: string; icon: string; }
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [AdminOverviewComponent,RouterLink, MatIconModule],
+  imports: [AdminOverviewComponent, RouterLink, MatIconModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -49,6 +50,7 @@ export class DashboardComponent implements OnInit {
   patients: PatientSummary[] = [];
   agenda: AgendaAppointment[] = [];
   listDay: 'today' | 'tomorrow' = 'today';
+  showCancelled = false;
 
   readonly quickLinks: QuickLink[] = [
     { title: 'Pacientes', description: 'Expedientes, historial y evolución.', path: '/patients', icon: '🐾' },
@@ -71,12 +73,42 @@ export class DashboardComponent implements OnInit {
     return this.agenda.filter((a) => a.date === key).sort(this.byTime);
   }
 
-  get todayActive(): AgendaAppointment[] { return this.forDay(0).filter((a) => a.status.toLowerCase() !== 'cancelled'); }
-  get todayPending(): AgendaAppointment[] { return this.todayActive.filter((a) => a.status.toLowerCase() === 'pending'); }
+  private isCancelled(a: AgendaAppointment): boolean { return a.status.toLowerCase() === 'cancelled'; }
+
+  private mergeConsecutive(list: AgendaAppointment[]): ListAppointment[] {
+    const out: ListAppointment[] = [];
+    for (const a of list) {
+      const last = out[out.length - 1];
+      if (last && last.petId === a.petId && last.veterinarianId === a.veterinarianId
+        && last.status.toLowerCase() === a.status.toLowerCase() && (last.reason ?? '') === (a.reason ?? '')
+        && last.endTime.slice(0, 5) === a.startTime.slice(0, 5)) {
+        last.endTime = a.endTime;
+        last.slots += 1;
+      } else {
+        out.push({ ...a, slots: 1 });
+      }
+    }
+    return out;
+  }
+
+  private get todaySlots(): AgendaAppointment[] { return this.forDay(0).filter((a) => !this.isCancelled(a)); }
+  get todayActive(): AgendaAppointment[] { return this.mergeConsecutive(this.todaySlots); } get todayPending(): AgendaAppointment[] { return this.todayActive.filter((a) => a.status.toLowerCase() === 'pending'); }
   get todayAttended(): number { return this.todayActive.filter((a) => a.status.toLowerCase() === 'attended').length; }
   get progress(): number { return this.todayActive.length ? Math.round((this.todayAttended / this.todayActive.length) * 100) : 0; }
-  get listItems(): AgendaAppointment[] { return this.forDay(this.listDay === 'today' ? 0 : 1); }
+  private get listRaw(): AgendaAppointment[] { return this.forDay(this.listDay === 'today' ? 0 : 1); }
+  get cancelledCount(): number { return this.listRaw.filter((a) => this.isCancelled(a)).length; }
+  get listItems(): ListAppointment[] {
+    return this.mergeConsecutive(this.listRaw.filter((a) => this.showCancelled || !this.isCancelled(a)));
+  }
 
+  duration(a: ListAppointment): string {
+    const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const total = toMin(a.endTime) - toMin(a.startTime);
+    if (total <= 0) return '';
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+  }
   get nextAppointment(): AgendaAppointment | undefined {
     const now = new Date();
     const current = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -91,7 +123,7 @@ export class DashboardComponent implements OnInit {
 
   time(value: string): string { return value.slice(0, 5); }
 
-    ampm(value: string): string { return Number(value.slice(0, 2)) < 12 ? 'AM' : 'PM'; }
+  ampm(value: string): string { return Number(value.slice(0, 2)) < 12 ? 'AM' : 'PM'; }
 
   apptQuery(a: AgendaAppointment): Record<string, string> {
     return { clinicId: this.clinicId, name: a.petName ?? '', species: a.species ?? '' };
@@ -107,7 +139,7 @@ export class DashboardComponent implements OnInit {
 
   get hourBars(): { hour: number; pct: number }[] {
     const counts = new Map<number, number>();
-    this.todayActive.forEach((a) => {
+    this.todaySlots.forEach((a) => {
       const h = Number(a.startTime.slice(0, 2));
       counts.set(h, (counts.get(h) ?? 0) + 1);
     });
@@ -135,7 +167,7 @@ export class DashboardComponent implements OnInit {
         return forkJoin({
           patients: this.isVeterinarian ? this.directory.listPatients(clinic.clinicId) : of([] as PatientSummary[]),
           agenda: this.isVeterinarian
-            ? this.appointments.agenda(clinic.clinicId, this.dayKey(0), this.dayKey(1)).pipe(map((r) => r.appointments ?? []))
+            ? this.appointments.agenda(clinic.clinicId, this.dayKey(0), this.dayKey(1), userSub(this.auth.accessToken) || undefined).pipe(map((r) => r.appointments ?? []))
             : of([] as AgendaAppointment[]),
           vets: this.isAdministrator ? this.clinicService.veterinarians(clinic.clinicId) : of([]),
         });
@@ -151,7 +183,7 @@ export class DashboardComponent implements OnInit {
       error: (e: HttpErrorResponse) => {
         this.error = e.status === 401 ? 'La sesión expiró. Inicia sesión nuevamente.'
           : e.status === 403 ? 'Tu usuario no tiene una clínica asignada.'
-          : 'No se pudo conectar con la API.';
+            : 'No se pudo conectar con la API.';
       },
     });
   }

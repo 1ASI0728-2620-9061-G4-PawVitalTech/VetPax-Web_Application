@@ -43,6 +43,8 @@ export class AuthenticatedLayoutComponent implements OnDestroy {
   private readonly realtime = inject(RealtimeService);
   protected readonly clinicOpen = signal<boolean | null>(null);
   protected readonly clinicName = signal('');
+  /** false solo cuando un veterinario no tiene clínica: se ocultan las secciones clínicas. */
+  protected readonly hasClinic = signal(true);
   protected readonly userName = userDisplayName(this.auth.accessToken);
 
   constructor() {
@@ -51,6 +53,7 @@ export class AuthenticatedLayoutComponent implements OnDestroy {
       this.clinicContext.clinics().subscribe({
         next: (clinics) => {
           this.clinicName.set(clinics[0]?.name ?? '');
+          if (!clinics.length && !this.auth.hasRole('clinic_administrator')) this.hasClinic.set(false);
           if (clinics[0]) {
             this.clinicService.get(clinics[0].clinicId).subscribe({
               next: (clinic) => this.clinicOpen.set(isOpenNow(clinic.openingHours)),
@@ -67,7 +70,11 @@ export class AuthenticatedLayoutComponent implements OnDestroy {
   }
 
   protected get canSearch(): boolean {
-    return this.auth.hasRole('veterinarian');
+    return this.auth.hasRole('veterinarian') && this.hasClinic();
+  }
+
+  protected get navItems(): NavigationItem[] {
+    return this.hasClinic() ? this.visibleNavigation : [];
   }
 
   protected search(value: string): void {

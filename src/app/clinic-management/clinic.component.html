@@ -81,7 +81,7 @@
             <button type="button" class="cl-chipbtn" (click)="applyPreset('all')">Toda la semana igual</button>
           </div>
         </div>
-        <p class="cl-hint"><mat-icon aria-hidden="true">info</mat-icon>Los botones copian el horario del lunes.</p>
+        <p class="cl-hint"><mat-icon aria-hidden="true">info</mat-icon>Los botones copian el horario del lunes, incluido el refrigerio. En el refrigerio los veterinarios no pueden agendar citas.</p>
 
         <div class="cl-sched" formArrayName="schedule">
           @for (g of schedule.controls; track $index; let i = $index) {
@@ -96,6 +96,17 @@
               <input type="time" formControlName="openTime" aria-label="Apertura" />
               <span>a</span>
               <input type="time" formControlName="closeTime" aria-label="Cierre" />
+            </div>
+            <div class="cl-break">
+              <label class="cl-break-toggle">
+                <input type="checkbox" formControlName="breakOn" />
+                <span>Refrigerio</span>
+              </label>
+              @if (g.controls.breakOn.value) {
+              <input type="time" formControlName="breakStart" aria-label="Inicio del refrigerio" />
+              <span>a</span>
+              <input type="time" formControlName="breakEnd" aria-label="Fin del refrigerio" />
+              }
             </div>
             } @else {
             <em class="cl-closed">Cerrado</em>
@@ -175,6 +186,7 @@
               @if (row.hours.length) {
               <span class="cl-pills">
                 @for (h of row.hours; track h.open) { <span class="cl-pill">{{ h.open }} — {{ h.close }}</span> }
+                @if (row.rest) { <span class="cl-pill rest" title="Refrigerio: sin citas">Refrigerio {{ row.rest }}</span> }
               </span>
               } @else {
               <span class="cl-pill off">Cerrado</span>

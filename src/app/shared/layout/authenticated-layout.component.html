@@ -5,11 +5,11 @@
     </a>
 
     <nav class="app-nav" aria-label="Secciones de VetPax">
-      <a class="nav-item" routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+      <a class="nav-item" [routerLink]="hasClinic() ? '/dashboard' : '/no-clinic'" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
         title="Inicio">
         <mat-icon class="nav-icon" aria-hidden="true">home</mat-icon><span class="nav-label">Inicio</span>
       </a>
-      @for (item of visibleNavigation; track item.path) {
+      @for (item of navItems; track item.path) {
       <a class="nav-item" [routerLink]="item.path" routerLinkActive="active" [title]="item.label">
         <mat-icon class="nav-icon" aria-hidden="true">{{ item.icon }}</mat-icon><span class="nav-label">{{ item.label
           }}</span>
@@ -24,7 +24,7 @@
           <span class="session-copy"><strong>{{ userName || roleLabel }}</strong><small>{{ roleLabel }}</small></span>
         </div>
         <div class="session-actions">
-          <button type="button" class="foot-btn" title="Ajustes"><mat-icon aria-hidden="true">settings</mat-icon><span
+          <button type="button" class="foot-btn" routerLink="/settings" title="Ajustes"><mat-icon aria-hidden="true">settings</mat-icon><span
               class="nav-label">Ajustes</span></button>
           <button type="button" class="foot-btn logout" (click)="logout()" title="Cerrar sesión"><mat-icon
               aria-hidden="true">logout</mat-icon><span class="nav-label">Salir</span></button>
@@ -53,11 +53,6 @@
         <kbd>Ctrl K</kbd>
       </div>
       }
-      <div class="topbar-actions">
-        <button type="button" class="urgency-btn"><mat-icon aria-hidden="true">warning_amber</mat-icon>Urgencia</button>
-        <button type="button" class="bell-btn" aria-label="Notificaciones"><mat-icon
-            aria-hidden="true">notifications_none</mat-icon><i class="dot"></i></button>
-      </div>
     </header>
     <router-outlet />
   </main>

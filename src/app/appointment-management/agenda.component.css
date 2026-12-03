@@ -921,3 +921,6 @@
 .cancel-toggle+.count-chip {
   margin-left: 0;
 }
+.vet-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.vet-chip:hover { background: #f3f7fe; border-color: #d5deee; }
+.vet-chip.off { opacity: .45; text-decoration: line-through; }

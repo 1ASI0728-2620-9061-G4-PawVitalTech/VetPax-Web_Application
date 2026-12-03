@@ -30,6 +30,8 @@ export class PatientsComponent implements OnInit {
   speciesFilter: 'all' | SpeciesGroup = 'all';
   period: 'all' | '7d' | '30d' = 'all';
   geriatricOnly = false;
+  showHidden = false;
+  hiddenIds = new Set<string>();
   view: 'list' | 'grid' = 'list';
   patients: Patient[] = [];
   loadingClinics = false;
@@ -41,6 +43,7 @@ export class PatientsComponent implements OnInit {
     const query = this.search.trim().toLocaleLowerCase();
     const limit = this.period === 'all' ? 0 : Date.now() - (this.period === '7d' ? 7 : 30) * 86_400_000;
     return this.patients.filter((p) => {
+      if (!this.showHidden && this.isHidden(p)) return false;
       if (query && ![p.name, p.species, p.breed, p.tutorName].some((v) => (v || '').toLocaleLowerCase().includes(query))) return false;
       if (this.speciesFilter !== 'all' && speciesGroup(p.species) !== this.speciesFilter) return false;
       if (this.geriatricOnly && !this.isGeriatric(p)) return false;
@@ -97,12 +100,50 @@ export class PatientsComponent implements OnInit {
     return [p.breed, this.ageText(p), this.sexText(p)].filter(Boolean).join(' • ') || speciesLabel(p.species);
   }
 
-  get geriatricCount(): number { return this.patients.filter((p) => this.isGeriatric(p)).length; }
-  get withoutAttention(): number { return this.patients.filter((p) => !p.lastAttentionDate).length; }
+  /** Pacientes que no están ocultos: base de los contadores. */
+  get active(): Patient[] { return this.patients.filter((p) => !this.isHidden(p)); }
+  get hiddenCount(): number { return this.patients.length - this.active.length; }
+  get geriatricCount(): number { return this.active.filter((p) => this.isGeriatric(p)).length; }
+  get withoutAttention(): number { return this.active.filter((p) => !p.lastAttentionDate).length; }
 
-  count(group: SpeciesGroup): number { return this.patients.filter((p) => speciesGroup(p.species) === group).length; }
+  count(group: SpeciesGroup): number { return this.active.filter((p) => speciesGroup(p.species) === group).length; }
   percent(group: SpeciesGroup): string {
-    return this.patients.length ? `${((this.count(group) / this.patients.length) * 100).toFixed(1)}% del total` : '—';
+    return this.active.length ? `${((this.count(group) / this.active.length) * 100).toFixed(1)}% del total` : '—';
+  }
+
+  // --- Ocultar pacientes (se guarda en este navegador, por clínica; la API aún no tiene "deshabilitar") ---
+  private get storageKey(): string { return `vetpax_hidden_patients_${this.selectedClinic}`; }
+
+  private loadHidden(): void {
+    try {
+      this.hiddenIds = new Set<string>(JSON.parse(localStorage.getItem(this.storageKey) ?? '[]') as string[]);
+    } catch {
+      this.hiddenIds = new Set<string>();
+    }
+  }
+
+  private saveHidden(): void {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify([...this.hiddenIds]));
+    } catch {
+      /* sin almacenamiento: el cambio dura solo hasta recargar */
+    }
+  }
+
+  isHidden(p: Patient): boolean { return this.hiddenIds.has(patientId(p)); }
+
+  hidePatient(p: Patient): void {
+    this.hiddenIds = new Set(this.hiddenIds).add(patientId(p));
+    this.saveHidden();
+    this.pageIndex = 0;
+  }
+
+  restorePatient(p: Patient): void {
+    const next = new Set(this.hiddenIds);
+    next.delete(patientId(p));
+    this.hiddenIds = next;
+    this.saveHidden();
+    if (!this.hiddenCount) this.showHidden = false;
   }
 
   ngOnInit(): void {
@@ -133,6 +174,7 @@ export class PatientsComponent implements OnInit {
     this.loading = true;
     this.error = '';
     this.patients = [];
+    this.loadHidden();
     this.api.patients(this.selectedClinic).pipe(finalize(() => this.loading = false)).subscribe({
       next: result => {
         this.patients = Array.isArray(result.patients) ? result.patients : [];

@@ -38,6 +38,8 @@
           aria-hidden="true">assignment</mat-icon>Historial clínico</button>
       <button type="button" (click)="selectTab('evolution')" [class.on]="tab === 'evolution'"><mat-icon
           aria-hidden="true">trending_up</mat-icon>Evolución</button>
+      <a [routerLink]="['/medication', 'patients', petId]" [queryParams]="{ clinicId: clinicId }"><mat-icon
+          aria-hidden="true">medication</mat-icon>Medicación</a>
       <a [routerLink]="['/nutrition', 'patients', petId]"><mat-icon aria-hidden="true">restaurant</mat-icon>Plan
         alimentario</a>
     </nav>

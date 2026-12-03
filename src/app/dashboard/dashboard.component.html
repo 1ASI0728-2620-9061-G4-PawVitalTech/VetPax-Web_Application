@@ -1,5 +1,5 @@
 @if (isAdministrator && !isVeterinarian) {
-  <app-admin-overview />
+<app-admin-overview />
 } @else {
 <div class="dash">
   @if (!isVeterinarian && !isAdministrator) {
@@ -22,7 +22,8 @@
     </div>
     <div class="hero-actions">
       @if (isVeterinarian) {
-      <a class="btn soft" routerLink="/agenda/new"><mat-icon aria-hidden="true">event_available</mat-icon>+ Nueva Cita</a>
+      <a class="btn soft" routerLink="/agenda/new"><mat-icon aria-hidden="true">event_available</mat-icon>+ Nueva
+        Cita</a>
       <a class="btn primary" routerLink="/patients"><mat-icon aria-hidden="true">edit_note</mat-icon>Registrar
         atención</a>
       } @else {
@@ -87,14 +88,21 @@
           <button type="button" [class.on]="listDay === 'today'" (click)="listDay = 'today'">Hoy</button>
           <button type="button" [class.on]="listDay === 'tomorrow'" (click)="listDay = 'tomorrow'">Mañana</button>
         </div>
+        @if (cancelledCount > 0 || showCancelled) {
+        <button type="button" class="cancel-toggle" [class.on]="showCancelled" (click)="showCancelled = !showCancelled">
+          <mat-icon aria-hidden="true">{{ showCancelled ? 'visibility_off' : 'visibility' }}</mat-icon>
+          {{ showCancelled ? 'Ocultar canceladas' : 'Mostrar canceladas (' + cancelledCount + ')' }}
+        </button>
+        }
         <a class="link" routerLink="/agenda">Ver agenda →</a>
       </header>
       @for (a of listItems; track a.appointmentId) {
       <article class="appt">
-        <div class="time">{{ time(a.startTime) }}<small>{{ ampm(a.startTime) }}</small></div>
+        <div class="time">{{ time(a.startTime) }}<small>{{ a.slots > 1 ? '— ' + time(a.endTime) : ampm(a.startTime)
+            }}</small></div>
         <div class="appt-body">
           <strong>{{ a.petName || 'Mascota' }} <span class="species">{{ speciesLabel(a.species) }}</span></strong>
-          <span class="muted">{{ a.reason }}</span>
+          <span class="muted">{{ a.reason }}@if (a.slots > 1) { · {{ duration(a) }} }</span>
           <span [class]="'status ' + a.status.toLowerCase()">{{ statusLabel(a.status) }}</span>
         </div>
         <div class="appt-actions">

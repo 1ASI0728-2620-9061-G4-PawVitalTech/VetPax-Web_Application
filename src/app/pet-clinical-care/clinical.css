@@ -2052,3 +2052,8 @@ pre {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+.pl-act { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; padding: 6px 10px; border: 1px solid #d5deee; border-radius: 10px; background: #fff; color: #475569; font: 700 12px 'Inter', sans-serif; cursor: pointer; }
+.pl-act:hover { border-color: #14b8a6; color: #0f766e; }
+.pl-act mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.pl-hidden { opacity: .55; }
+.pl-off { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #e2e8f0; color: #475569; font: 700 11px 'Inter', sans-serif; vertical-align: middle; }

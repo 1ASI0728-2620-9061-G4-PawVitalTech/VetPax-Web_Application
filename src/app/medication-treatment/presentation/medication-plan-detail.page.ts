@@ -15,25 +15,28 @@ import { describeApiError } from '../../core/http/api-error';
 import { ConfirmDialogComponent } from '../../shared/care/confirm-dialog.component';
 import { PatientContextService } from '../../shared/care/patient-context.service';
 import { ScheduleEditorComponent, buildScheduleArray } from '../../shared/care/schedule-editor.component';
+import { PatientHeaderComponent } from '../../shared/care/patient-header.component';
 import { StatusChipComponent } from '../../shared/care/status-chip.component';
 import { addDays, dateInZone, formatDate, formatInZone, fromDateOnly, toApiTime, toDateOnly } from '../../shared/care/care.utils';
 import { MedicationDose, MedicationPlan, MedicationPlanChange, isPlanClosed } from '../domain/medication.models';
+import { doseMessage, unitsForRoute } from '../domain/medication-rules';
 import { MedicationApiService } from '../infrastructure/medication-api.service';
 
 @Component({
   selector: 'app-medication-plan-detail-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatDatepickerModule, MatTableModule, MatProgressBarModule, TranslateModule, StatusChipComponent, ScheduleEditorComponent],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatDatepickerModule, MatTableModule, MatProgressBarModule, TranslateModule, StatusChipComponent, ScheduleEditorComponent, PatientHeaderComponent],
   template: `
     @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
     @if (error()) { <div class="care-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div> }
+
+    @if (petId()) { <app-patient-header [petId]="petId()" [clinicId]="clinicId()" active="medication" /> }
 
     @if (plan(); as p) {
       <div class="care-page-head">
         <div>
           <div class="care-crumbs">
-            <a routerLink="/medication">{{ 'medication.title' | translate }}</a> ›
-            <a [routerLink]="['/medication/patients', petId()]" [queryParams]="{ clinicId: clinicId() }">{{ petName() }}</a>
+            <a [routerLink]="['/medication/patients', petId()]" [queryParams]="{ clinicId: clinicId() }">← Tratamientos de {{ petName() }}</a>
           </div>
           <h2>{{ p.medicationName }} <app-status-chip [status]="p.status" prefix="medication.status" /></h2>
         </div>
@@ -60,7 +63,7 @@ import { MedicationApiService } from '../infrastructure/medication-api.service';
         <h3><mat-icon>schedule</mat-icon>{{ 'medication.detail.schedules' | translate }}</h3>
         @if (editing()) {
           <p class="care-hint">{{ 'medication.detail.change-hint' | translate }}</p>
-          <app-schedule-editor [schedules]="scheduleForm.controls.schedules" quantityLabel="medication.fields.amount" unitPlaceholder="mg, ml, tab" />
+          <app-schedule-editor [schedules]="scheduleForm.controls.schedules" quantityLabel="medication.fields.amount" [units]="unitsFor(p.route)" [doseCheck]="doseCheck" [maxRows]="6" />
           <div class="care-actions" style="margin-top:12px">
             <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="saveSchedules()">{{ 'care.common.save' | translate }}</button>
             <button mat-button type="button" (click)="editing.set(false)">{{ 'care.common.cancel' | translate }}</button>
@@ -154,6 +157,8 @@ export class MedicationPlanDetailPage implements OnInit {
   protected scheduleForm = new FormGroup({ schedules: buildScheduleArray() });
   protected readonly range = new FormGroup({ from: new FormControl<Date | null>(null), to: new FormControl<Date | null>(null) });
 
+  protected readonly unitsFor = unitsForRoute;
+  protected readonly doseCheck = (unit: string, amount: number | null): string => doseMessage(unit, amount);
   protected closed = () => isPlanClosed(this.plan()?.status ?? '');
   protected fmtDate = (d: string) => formatDate(d);
   /** Doses carry only scheduleId; amount and unit come from the plan's schedule. */
@@ -216,6 +221,10 @@ export class MedicationPlanDetailPage implements OnInit {
     if (this.scheduleForm.invalid) {
       this.scheduleForm.markAllAsTouched();
       return;
+    }
+    for (const s of this.scheduleForm.getRawValue().schedules) {
+      const msg = doseMessage(s.unit, s.quantity);
+      if (msg) { this.error.set(msg); return; }
     }
     this.apply({
       operation: 'changeSchedules',

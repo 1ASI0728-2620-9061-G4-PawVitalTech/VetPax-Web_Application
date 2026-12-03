@@ -2,8 +2,9 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { ClinicService } from '../clinic-management/clinic.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter } from 'rxjs';
+import { catchError, filter, of } from 'rxjs';
 import { RealtimeService } from '../core/realtime/realtime.service';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -49,6 +50,9 @@ export class AgendaComponent implements OnInit {
   private readonly appointments = inject(AppointmentService);
   private readonly auth = inject(AuthService);
   private readonly vetPalette = ['#14b8a6', '#2563eb', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'];
+  private readonly clinicService = inject(ClinicService);
+  private roster: { id: string; name: string }[] = [];
+  hiddenVets = new Set<string>();
   private vetMap = new Map<string, { label: string; color: string }>();
   vetLegend: { id: string; label: string; color: string }[] = [];
   private readonly fb = inject(FormBuilder);
@@ -99,9 +103,17 @@ export class AgendaComponent implements OnInit {
 
   get rangeLabel(): string { return formatRange(this.weekStart, this.weekEnd); }
   get bodyHeight(): number { return this.hours.length * this.hourHeight; }
-  get pendingCount(): number { return this.agenda.filter((a) => this.isPending(a.status)).length; }
+  get pendingCount(): number {
+    return this.weekDays.flatMap((day) => this.mergeConsecutive(this.appointmentsFor(day))).filter((a) => this.isPending(a.status)).length;
+  }
+
+  toggleVet(id: string): void {
+    if (this.hiddenVets.has(id)) this.hiddenVets.delete(id); else this.hiddenVets.add(id);
+    this.hiddenVets = new Set(this.hiddenVets);
+    this.rebuild();
+  }
   get listDays(): { day: Date; items: AgendaAppointment[] }[] {
-    return this.weekDays.map((day) => ({ day, items: this.appointmentsFor(day) })).filter((d) => d.items.length);
+    return this.weekDays.map((day) => ({ day, items: this.mergeConsecutive(this.appointmentsFor(day)) })).filter((d) => d.items.length);
   }
 
   dayTitle(day: Date): string {
@@ -122,18 +134,30 @@ export class AgendaComponent implements OnInit {
   }
 
   private buildVetColors(): void {
-    const ids = [...new Set(this.agenda.map((a) => a.veterinarianId))].sort();
     const me = userSub(this.auth.accessToken);
+    const names = new Map(this.roster.map((v) => [v.id, v.name]));
+    const ids = this.roster.map((v) => v.id);
+    [...new Set(this.agenda.map((a) => a.veterinarianId))].sort().forEach((id) => { if (!ids.includes(id)) ids.push(id); });
     this.vetMap = new Map(
       ids.map((id, i) => [
         id,
         {
-          label: me && id === me ? userDisplayName(this.auth.accessToken) || 'Tú' : `Veterinario ${i + 1}`,
+          label: names.get(id) || (me && id === me ? userDisplayName(this.auth.accessToken) || 'Tú' : `Veterinario ${i + 1}`),
           color: this.vetPalette[i % this.vetPalette.length],
         },
       ]),
     );
     this.vetLegend = ids.map((id) => ({ id, ...this.vetMap.get(id)! }));
+  }
+
+  private loadRoster(): void {
+    this.roster = [];
+    this.clinicService.veterinarians(this.selectedClinicId).pipe(catchError(() => of([]))).subscribe((result) => {
+      const raw = result as unknown;
+      const list = (Array.isArray(raw) ? raw : ((raw as { veterinarians?: unknown[] } | null)?.veterinarians ?? [])) as { veterinarianId: string; fullName?: string | null }[];
+      this.roster = list.map((v) => ({ id: v.veterinarianId, name: v.fullName ?? '' }));
+      this.rebuild();
+    });
   }
 
   private rebuild(): void {
@@ -149,21 +173,26 @@ export class AgendaComponent implements OnInit {
   private mergeConsecutive(list: AgendaAppointment[]): AgendaAppointment[] {
     const merged: AgendaAppointment[] = [];
     for (const current of list) {
-      const last = merged[merged.length - 1];
-      if (
-        last &&
-        last.petId === current.petId &&
-        last.veterinarianId === current.veterinarianId &&
-        last.status === current.status &&
-        last.reason === current.reason &&
-        last.endTime.slice(0, 5) === current.startTime.slice(0, 5)
-      ) {
-        merged[merged.length - 1] = { ...last, endTime: current.endTime };
-      } else {
-        merged.push({ ...current });
+      let index = -1;
+      for (let i = merged.length - 1; i >= 0; i--) {
+        const m = merged[i];
+        if (
+          m.petId === current.petId &&
+          m.veterinarianId === current.veterinarianId &&
+          m.status === current.status &&
+          m.reason === current.reason &&
+          m.endTime.slice(0, 5) === current.startTime.slice(0, 5)
+        ) { index = i; break; }
       }
+      if (index >= 0) merged[index] = { ...merged[index], endTime: current.endTime };
+      else merged.push({ ...current });
     }
     return merged;
+  }
+
+  isMine(veterinarianId: string): boolean {
+    const me = userSub(this.auth.accessToken);
+    return !!me && me === veterinarianId;
   }
 
   private layout(day: Date): AgendaBlock[] {
@@ -211,6 +240,8 @@ export class AgendaComponent implements OnInit {
 
   selectClinic(clinicId: string): void {
     this.selectedClinicId = clinicId;
+    this.hiddenVets = new Set();
+    this.loadRoster();
     this.closeDetail();
     this.loadAgenda();
   }
@@ -233,7 +264,7 @@ export class AgendaComponent implements OnInit {
   appointmentsFor(day: Date): AgendaAppointment[] {
     const date = this.toApiDate(day);
     return this.agenda
-      .filter((appointment) => appointment.date === date && (this.showCancelled || appointment.status.toLowerCase() !== 'cancelled'))
+      .filter((appointment) => appointment.date === date && (this.showCancelled || appointment.status.toLowerCase() !== 'cancelled') && !this.hiddenVets.has(appointment.veterinarianId))
       .sort((left, right) => left.startTime.localeCompare(right.startTime));
   }
 
@@ -251,6 +282,14 @@ export class AgendaComponent implements OnInit {
         this.detailLoading = false;
       },
       error: (error: HttpErrorResponse) => {
+        const fromAgenda = this.agenda.find((a) => a.appointmentId === appointmentId);
+        if (fromAgenda && (error.status === 403 || error.status === 404)) {
+          // Cita de otro veterinario: el servidor no entrega el detalle, se muestra lo que trae la agenda.
+          this.selectedAppointment = { ...fromAgenda, ownerId: '', createdAt: '', updatedAt: '' };
+          this.selectedPetName = fromAgenda.petName ?? '';
+          this.detailLoading = false;
+          return;
+        }
         this.detailLoading = false;
         this.notifyError(error);
       },
@@ -390,7 +429,7 @@ export class AgendaComponent implements OnInit {
     if (error.status === 403)
       return 'La agenda solo está disponible para veterinarios vinculados a la clínica.';
     if (error.status === 404) return 'La cita solicitada ya no está disponible.';
-    if (error.status === 409) return 'El nuevo horario entra en conflicto con otra cita.';
+    if (error.status === 409) return 'El nuevo horario entra en conflicto con otra cita (del veterinario o de la mascota).';
     return typeof error.error?.message === 'string'
       ? error.error.message
       : 'No fue posible consultar la agenda.';

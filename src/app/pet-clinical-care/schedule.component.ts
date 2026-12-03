@@ -9,6 +9,8 @@ import { AvailabilitySlot } from '../appointment-management/appointment.models';
 import { AppointmentService } from '../appointment-management/appointment.service';
 import { AuthService } from '../auth/auth.service';
 import { ClinicService } from '../clinic-management/clinic.service';
+import { dayBreaks, toMinutes } from '../clinic-management/clinic-break';
+import { OpeningHours } from '../clinic-management/clinic.models';
 import { PatientContextService } from '../shared/care/patient-context.service';
 import { ClinicContextService } from '../shared/clinic-context.service';
 import { toApiDate } from '../shared/date-es';
@@ -52,6 +54,7 @@ import { ClinicalService } from './clinical.service';
           <a [routerLink]="['/patients', petId]" [queryParams]="patientQuery">Resumen</a>
           <a [routerLink]="['/patients', petId]" [queryParams]="tabQuery('history')">Historial clínico</a>
           <a [routerLink]="['/patients', petId]" [queryParams]="tabQuery('evolution')">Evolución</a>
+          <a [routerLink]="['/medication/patients', petId]" [queryParams]="{ clinicId: clinicId }">Medicación</a>
           <a [routerLink]="['/nutrition/patients', petId]" [queryParams]="{ clinicId: clinicId }">Plan alimentario</a>
         </nav>
       }
@@ -156,6 +159,7 @@ export class ScheduleComponent implements OnInit {
     patients: Patient[] = [];
     vets: { id: string; label: string }[] = [];
     slots: AvailabilitySlot[] = [];
+    private openingHours: OpeningHours[] = [];
     selected: string[] = [];
     duration = 0;
     timeZone = '';
@@ -201,6 +205,7 @@ export class ScheduleComponent implements OnInit {
         if (this.petId) this.form.controls.petId.setValue(this.petId);
         this.form.controls.veterinarianId.valueChanges.subscribe(() => this.loadSlots());
         this.form.controls.date.valueChanges.subscribe(() => this.loadSlots());
+        this.form.controls.petId.valueChanges.subscribe(() => this.loadSlots());
 
         const fromUrl = this.route.snapshot.queryParamMap.get('clinicId') ?? '';
         if (fromUrl) {
@@ -219,6 +224,13 @@ export class ScheduleComponent implements OnInit {
     }
 
     private start(): void {
+        this.clinicService.get(this.clinicId).subscribe({
+            next: (c) => {
+                this.openingHours = c.openingHours ?? [];
+                if (this.slots.length) this.loadSlots();
+            },
+            error: () => undefined,
+        });
         if (!this.petId) {
             this.clinical.patients(this.clinicId).subscribe({
                 next: (r) => (this.patients = r.patients ?? []),
@@ -242,22 +254,34 @@ export class ScheduleComponent implements OnInit {
     }
 
     loadSlots(): void {
-        const { veterinarianId, date } = this.form.getRawValue();
+        const { veterinarianId, date, petId } = this.form.getRawValue();
         this.slots = [];
         this.selected = [];
         this.duration = 0;
         this.slotsError = '';
         if (!this.clinicId || !veterinarianId || !date) return;
         this.loadingSlots = true;
-        this.appointments.availability(this.clinicId, veterinarianId, date).pipe(finalize(() => (this.loadingSlots = false))).subscribe({
+        this.appointments.availability(this.clinicId, veterinarianId, date, petId || undefined).pipe(finalize(() => (this.loadingSlots = false))).subscribe({
             next: (r) => {
-                this.slots = r.slots ?? [];
                 this.duration = Number(r.durationMinutes) || 0;
+                this.slots = this.withoutBreak(r.slots ?? [], date);
                 this.timeZone = r.timeZoneId ?? '';
             },
             error: (e: HttpErrorResponse) => {
                 this.slotsError = e.status === 403 ? 'No tienes autorización para consultar esta agenda.' : 'No se pudieron consultar los horarios libres.';
             },
+        });
+    }
+
+    /** Quita los horarios que se cruzan con el refrigerio de la clínica. */
+    private withoutBreak(slots: AvailabilitySlot[], date: string): AvailabilitySlot[] {
+        const [y, m, d] = date.split('-').map(Number);
+        const rests = dayBreaks(this.openingHours, new Date(y, m - 1, d).getDay());
+        if (!rests.length) return slots;
+        return slots.filter((s) => {
+            const a = toMinutes(s.startTime);
+            const b = s.endTime ? toMinutes(s.endTime) : a + (this.duration || 30);
+            return !rests.some((r) => a < toMinutes(r.end) && b > toMinutes(r.start));
         });
     }
 
@@ -289,7 +313,7 @@ export class ScheduleComponent implements OnInit {
                 }
                 const done = results.length - failed.length;
                 const hours = failed.map((f) => f.startTime.slice(0, 5)).join(', ');
-                const reason = failed.some((f) => f.status === 409) ? `estos horarios ya no están disponibles: ${hours}.`
+                const reason = failed.some((f) => f.status === 409) ? `ya no están disponibles: ${hours}. El horario se ocupó o la mascota ya tiene otra cita a esa hora (con otro veterinario).`
                     : failed.some((f) => f.status === 403) ? 'no tienes autorización para agendar citas en esta clínica.'
                         : failed.some((f) => f.status === 400) ? `revisa los datos de: ${hours}.`
                             : `no se pudieron agendar: ${hours}. Comprueba la conexión con la API.`;

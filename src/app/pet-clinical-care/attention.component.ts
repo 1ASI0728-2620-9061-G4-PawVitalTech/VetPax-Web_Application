@@ -7,9 +7,10 @@ import { AppointmentService } from '../appointment-management/appointment.servic
 import { addDays, formatShort, toApiDate } from '../shared/date-es';
 import { ClinicalService } from './clinical.service';
 import { MatIconModule } from '@angular/material/icon';
-import { speciesEmoji, speciesLabel } from '../shared/species';
+import { speciesEmoji, speciesGroup, speciesLabel } from '../shared/species';
+import { INDICATOR_RULES, OTHER_KEY, checkIndicator, rangesFor, ruleOf } from './indicator-rules';
 import { AuthService } from '../auth/auth.service';
-import { userDisplayName } from '../shared/user-claims';
+import { userDisplayName, userSub } from '../shared/user-claims';
 
 @Component({
   selector: 'app-clinical-attention',
@@ -32,7 +33,8 @@ export class AttentionComponent implements OnInit {
   species = '';
   readonly speciesEmoji = speciesEmoji;
   readonly speciesLabel = speciesLabel;
-  readonly vetName = userDisplayName(inject(AuthService).accessToken);
+  private readonly authService = inject(AuthService);
+  readonly vetName = userDisplayName(this.authService.accessToken);
   saving = false;
   error = '';
   readonly form = this.builder.nonNullable.group({
@@ -75,9 +77,10 @@ export class AttentionComponent implements OnInit {
       ),
     ).subscribe((results) => {
       this.loadingAppointments = false;
+      const me = userSub(this.authService.accessToken);
       const mine = results
         .flatMap((r) => r?.appointments ?? [])
-        .filter((a) => a.petId === this.petId && (a.status.toLowerCase() === 'attended' || (a.status.toLowerCase() === 'pending' && `${a.date} ${a.startTime.slice(0, 5)}` <= nowStr)));
+        .filter((a) => a.petId === this.petId && (!me || a.veterinarianId === me) && (a.status.toLowerCase() === 'attended' || (a.status.toLowerCase() === 'pending' && `${a.date} ${a.startTime.slice(0, 5)}` <= nowStr)));
       const pending = mine.filter((a) => a.status.toLowerCase() === 'pending')
         .sort((x, y) => `${x.date} ${x.startTime}`.localeCompare(`${y.date} ${y.startTime}`));
       const attended = mine.filter((a) => a.status.toLowerCase() === 'attended')
@@ -106,12 +109,54 @@ export class AttentionComponent implements OnInit {
     if (option && !this.form.controls.reason.value.trim()) this.form.controls.reason.setValue(option.reason);
   }
 
+  readonly indicatorRules = INDICATOR_RULES;
+
   addIndicator(): void {
-    this.indicators.push(this.builder.nonNullable.group({
-      name: ['', Validators.required],
-      value: [0, Validators.required],
-      unit: ['', Validators.required],
+    const used = this.indicators.controls.map((c) => c.value.kind);
+    const next = INDICATOR_RULES.find((r) => !used.includes(r.key)) ?? INDICATOR_RULES[0];
+    this.indicators.push(this.builder.group({
+      kind: [next.key],
+      name: [''],
+      value: [null as number | null, Validators.required],
+      unit: [this.unitsOf(next.key)[0]?.unit ?? ''],
     }));
+  }
+
+  private unitsOf(kind: string) {
+    const rule = ruleOf(kind);
+    return rule ? rangesFor(rule, speciesGroup(this.species)) : [];
+  }
+
+  isCustom(group: FormGroup): boolean { return group.value.kind === OTHER_KEY; }
+  unitOptions(group: FormGroup) { return this.unitsOf(group.value.kind); }
+
+  rangeOf(group: FormGroup): { min: number; max: number } | null {
+    return this.unitsOf(group.value.kind).find((r) => r.unit === group.value.unit) ?? null;
+  }
+
+  onKindChange(group: FormGroup): void {
+    group.patchValue({ unit: this.unitsOf(group.value.kind)[0]?.unit ?? '', value: null, name: '' });
+  }
+
+  onUnitChange(group: FormGroup): void {
+    group.patchValue({ value: null });
+  }
+
+  private check(group: FormGroup) {
+    const v = group.value;
+    return checkIndicator(v.kind, v.name ?? '', v.unit ?? '', v.value, speciesGroup(this.species));
+  }
+
+  indicatorError(group: FormGroup): string { return this.check(group).error; }
+
+  showIndicatorError(group: FormGroup): string {
+    const v = group.value.value;
+    return v === null || v === '' ? '' : this.check(group).error;
+  }
+
+  showIndicatorWarning(group: FormGroup): string {
+    const v = group.value.value;
+    return v === null || v === '' ? '' : this.check(group).warning;
   }
 
   removeIndicator(index: number): void { this.indicators.removeAt(index); }
@@ -134,8 +179,15 @@ export class AttentionComponent implements OnInit {
       this.error = 'El ID de cita debe tener el formato UUID correcto.';
       return;
     }
-    if (raw.indicators.some(i => !i['name'].trim() || !i['unit'].trim() || !Number.isFinite(Number(i['value'])))) {
-      this.error = 'Revisa el nombre, valor y unidad de cada indicador.';
+    for (const control of this.indicators.controls) {
+      const message = this.indicatorError(control as FormGroup);
+      if (message) { this.error = message; return; }
+    }
+    const warnings = this.indicators.controls.map((c) => this.check(c as FormGroup).warning).filter(Boolean);
+    if (warnings.length && !window.confirm(`Hay valores poco habituales:\n\n${warnings.join('\n')}\n\n¿Confirmas que son correctos y deseas guardar?`)) return;
+    const kinds = raw.indicators.map(i => i['kind']).filter(k => k !== OTHER_KEY);
+    if (new Set(kinds).size !== kinds.length) {
+      this.error = 'Hay un indicador repetido. Deja solo un registro de cada uno.';
       return;
     }
     this.saving = true;
@@ -146,7 +198,7 @@ export class AttentionComponent implements OnInit {
       diagnosis: raw.diagnosis.trim(),
       treatmentSummary: raw.treatmentSummary.trim(),
       observations: raw.observations.trim(),
-      indicators: raw.indicators.map(i => ({ name: i['name'].trim(), value: Number(i['value']), unit: i['unit'].trim() })),
+      indicators: raw.indicators.map(i => ({ name: i['kind'] === OTHER_KEY ? String(i['name']).trim() : (ruleOf(i['kind'])?.label ?? ''), value: Number(i['value']), unit: String(i['unit']).trim() })),
     }, raw.appointmentId).pipe(finalize(() => this.saving = false)).subscribe({
       next: () => void this.router.navigate(['/patients', this.petId], {
         queryParams: { clinicId: this.clinicId, name: this.name, species: this.species },

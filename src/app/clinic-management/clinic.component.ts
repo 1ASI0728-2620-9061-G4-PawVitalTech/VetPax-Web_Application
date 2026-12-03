@@ -23,6 +23,7 @@ import {
   UpdateClinicProfile,
 } from './clinic.models';
 import { ClinicService } from './clinic.service';
+import { dayBreaks, dayRanges } from './clinic-break';
 
 /** Lunes a domingo. El número es el DayOfWeek de la API (0 = domingo). */
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -33,6 +34,9 @@ type ScheduleGroup = FormGroup<{
   open: FormControl<boolean>;
   openTime: FormControl<string>;
   closeTime: FormControl<string>;
+  breakOn: FormControl<boolean>;
+  breakStart: FormControl<string>;
+  breakEnd: FormControl<string>;
 }>;
 type Mode = 'view' | 'edit' | 'create';
 
@@ -97,15 +101,23 @@ export class ClinicComponent implements OnInit {
       : this.clinics;
   }
 
-  get weekRows(): { label: string; today: boolean; hours: { open: string; close: string }[] }[] {
+  get weekRows(): {
+    label: string;
+    today: boolean;
+    hours: { open: string; close: string }[];
+    rest: string;
+  }[] {
     const today = new Date().getDay();
-    return ORDER.map((day, i) => ({
-      label: LABELS[i],
-      today: day === today,
-      hours: (this.clinic?.openingHours ?? [])
-        .filter((h) => this.dayIndex(h.dayOfWeek) === day)
-        .map((h) => ({ open: this.hhmm(h.openTime), close: this.hhmm(h.closeTime) })),
-    }));
+    return ORDER.map((day, i) => {
+      const ranges = dayRanges(this.clinic?.openingHours, day);
+      const rest = dayBreaks(this.clinic?.openingHours, day)[0];
+      return {
+        label: LABELS[i],
+        today: day === today,
+        hours: ranges.length ? [{ open: ranges[0].open, close: ranges[ranges.length - 1].close }] : [],
+        rest: rest ? `${rest.start} — ${rest.end}` : '',
+      };
+    });
   }
 
   get openDays(): number {
@@ -181,7 +193,7 @@ export class ClinicComponent implements OnInit {
   applyPreset(kind: 'weekdays' | 'all'): void {
     const first = this.schedule.at(0).getRawValue();
     this.schedule.controls.forEach((group, i) => {
-      if (kind === 'all' || i < 5) group.setValue({ open: true, openTime: first.openTime, closeTime: first.closeTime });
+      if (kind === 'all' || i < 5) group.setValue({ ...first, open: true });
     });
   }
 
@@ -196,17 +208,31 @@ export class ClinicComponent implements OnInit {
       this.scheduleError = 'En cada día abierto, la hora de cierre debe ser posterior a la de apertura.';
       return;
     }
+    const badBreak = open.find(
+      (s) =>
+        s.breakOn &&
+        (!s.breakStart || !s.breakEnd || s.breakStart >= s.breakEnd || s.breakStart <= s.openTime || s.breakEnd >= s.closeTime),
+    );
+    if (badBreak) {
+      this.scheduleError = `El refrigerio del ${LABELS[ORDER.indexOf(badBreak.day)].toLowerCase()} debe tener inicio antes del fin y estar dentro del horario de atención.`;
+      return;
+    }
     this.scheduleError = '';
+    const t = (v: string) => `${v.slice(0, 5)}:00`;
+    const openingHours = open.flatMap((s) =>
+      s.breakOn
+        ? [
+            { dayOfWeek: s.day, openTime: t(s.openTime), closeTime: t(s.breakStart) },
+            { dayOfWeek: s.day, openTime: t(s.breakEnd), closeTime: t(s.closeTime) },
+          ]
+        : [{ dayOfWeek: s.day, openTime: t(s.openTime), closeTime: t(s.closeTime) }],
+    );
     const payload: UpdateClinicProfile = {
       name: raw.name.trim(),
       address: raw.address.trim(),
       phone: raw.phone.trim() || null,
       contactEmail: raw.contactEmail.trim() || null,
-      openingHours: open.map((s) => ({
-        dayOfWeek: s.day,
-        openTime: `${s.openTime.slice(0, 5)}:00`,
-        closeTime: `${s.closeTime.slice(0, 5)}:00`,
-      })),
+      openingHours,
     };
     this.saving = true;
     if (this.mode === 'create') {
@@ -285,12 +311,6 @@ export class ClinicComponent implements OnInit {
     return (value ?? '').slice(0, 5);
   }
 
-  private dayIndex(day: number | string): number {
-    if (typeof day === 'number') return day;
-    const byName = ENGLISH.indexOf(day);
-    return byName >= 0 ? byName : Number(day);
-  }
-
   private normalizeVets(raw: unknown): ClinicVeterinarian[] {
     const list = Array.isArray(raw) ? raw : ((raw as { veterinarians?: unknown[] } | null)?.veterinarians ?? []);
     return list as ClinicVeterinarian[];
@@ -307,12 +327,16 @@ export class ClinicComponent implements OnInit {
     this.profileForm.markAsUntouched();
     this.schedule.clear();
     ORDER.forEach((day, i) => {
-      const match = clinic?.openingHours?.find((h) => this.dayIndex(h.dayOfWeek) === day);
+      const ranges = dayRanges(clinic?.openingHours, day);
+      const rest = dayBreaks(clinic?.openingHours, day)[0];
       this.schedule.push(
         this.fb.nonNullable.group({
-          open: [clinic ? !!match : i < 5],
-          openTime: [match ? this.hhmm(match.openTime) : '08:00'],
-          closeTime: [match ? this.hhmm(match.closeTime) : '18:00'],
+          open: [clinic ? ranges.length > 0 : i < 5],
+          openTime: [ranges.length ? ranges[0].open : '08:00'],
+          closeTime: [ranges.length ? ranges[ranges.length - 1].close : '18:00'],
+          breakOn: [!!rest],
+          breakStart: [rest?.start ?? '13:00'],
+          breakEnd: [rest?.end ?? '14:00'],
         }),
       );
     });

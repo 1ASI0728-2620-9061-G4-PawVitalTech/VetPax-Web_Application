@@ -26,6 +26,7 @@
       [queryParams]="{ clinicId: clinicId, name: name, species: species, tab: 'history' }">Historial clínico</a>
     <a [routerLink]="['/patients', petId]"
       [queryParams]="{ clinicId: clinicId, name: name, species: species, tab: 'evolution' }">Evolución</a>
+    <a [routerLink]="['/medication/patients', petId]" [queryParams]="{ clinicId: clinicId }">Medicación</a>
     <a [routerLink]="['/nutrition/patients', petId]" [queryParams]="{ clinicId: clinicId }">Plan alimentario</a>
   </nav>
 
@@ -69,12 +70,34 @@
           aria-hidden="true">add_circle_outline</mat-icon>Añadir indicador</button>
     </div>
     <div class="at-ind" *ngFor="let indicator of indicators.controls; let i = index" [formGroup]="$any(indicator)">
-      <label>Indicador<input formControlName="name" placeholder="Ej. Peso" /></label>
-      <label>Valor<input type="number" step="any" formControlName="value" /></label>
-      <label>Unidad<input formControlName="unit" placeholder="Ej. kg" /></label>
+      <label>Indicador
+        <select formControlName="kind" (change)="onKindChange($any(indicator))">
+          @for (r of indicatorRules; track r.key) { <option [value]="r.key">{{ r.label }}</option> }
+          <option value="other">Otro…</option>
+        </select>
+        @if (isCustom($any(indicator))) {
+        <input formControlName="name" placeholder="Nombre del indicador" maxlength="60" />
+        }
+      </label>
+      <label>Valor
+        <input type="number" step="any" formControlName="value" [attr.min]="rangeOf($any(indicator))?.min"
+          [attr.max]="rangeOf($any(indicator))?.max"
+          [placeholder]="rangeOf($any(indicator)) ? rangeOf($any(indicator))!.min + ' – ' + rangeOf($any(indicator))!.max : ''" />
+      </label>
+      <label>Unidad
+        @if (isCustom($any(indicator))) {
+        <input formControlName="unit" placeholder="Ej. ml" maxlength="20" />
+        } @else {
+        <select formControlName="unit" (change)="onUnitChange($any(indicator))">
+          @for (u of unitOptions($any(indicator)); track u.unit) { <option [value]="u.unit">{{ u.unit }}</option> }
+        </select>
+        }
+      </label>
       <button type="button" class="at-remove" (click)="removeIndicator(i)"
         [attr.aria-label]="'Quitar indicador ' + (i + 1)"><mat-icon
           aria-hidden="true">delete_outline</mat-icon></button>
+      @if (showIndicatorError($any(indicator)); as msg) { <p class="at-ind-err" role="alert">{{ msg }}</p> }
+      @else if (showIndicatorWarning($any(indicator)); as warn) { <p class="at-ind-warn" role="status">{{ warn }}</p> }
     </div>
     <p class="at-empty" *ngIf="!indicators.length">No se han añadido indicadores.</p>
 

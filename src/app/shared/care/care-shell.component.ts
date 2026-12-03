@@ -54,6 +54,16 @@ import { RouterOutlet } from '@angular/router';
     table.care-table{width:100%}
     .care-table th{font-size:12px;color:var(--color-neutral-dark)}
     .care-hint{font-size:12px;color:var(--color-neutral-dark);margin:4px 0 12px}
+    .care-card{border:0;border-radius:22px;padding:22px 24px;box-shadow:0 6px 24px rgba(15,23,42,.04)}
+    .care-card h3{font-family:'Nunito','Inter',sans-serif;font-weight:800;color:#12304a}
+    .care-card h3 mat-icon{color:#14b8a6}
+    .care-page-head h2{font-family:'Nunito','Inter',sans-serif;font-weight:800;color:#12304a;font-size:24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .care-slot{background:#eef3fd;border-radius:14px}
+    .care-slot .time{color:#1d4ed8}
+    .care-main{display:grid;gap:0}
+    .care-schedule{background:#f3f7fe;border:0;border-radius:16px;padding:16px;grid-template-columns:140px 1fr 130px 150px auto;align-items:center}
+    .care-day{border-color:#d5deee;font-weight:600}
+    .care-day.on{background:#14b8a6;border-color:#14b8a6;color:#fff}
     @media (max-width:760px){.care-schedule{grid-template-columns:1fr 1fr}.care-main{padding:20px 16px 48px}.care-page-head h2{font-size:25px}.care-nav{display:none}}
   `],
 })
